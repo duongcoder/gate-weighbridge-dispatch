@@ -4,7 +4,7 @@ import { OrderTrip, OrderStatusFilter } from '../../types';
 import { TripDetailModal } from './TripDetailModal';
 import { DispatchTableView } from './DispatchTableView';
 import { DispatchOrderListView } from './DispatchOrderListView';
-import { SHOW_FIVE_STEP_PROGRESS, SHOW_DISPATCH_TABLE_VIEW } from '../../config/features';
+import { SHOW_DISPATCH_TABLE_VIEW } from '../../config/features';
 import { Authorize } from '../common/Authorize';
 import { 
   Plus, 
@@ -68,6 +68,8 @@ export const DispatchKanban: React.FC<DispatchKanbanProps> = ({
 
   // Selected trip for full detail modal
   const [detailTrip, setDetailTrip] = useState<OrderTrip | null>(null);
+
+  const liveDetailTrip = detailTrip ? trips.find((t) => t.id === detailTrip.id) || detailTrip : null;
 
   // 1. Filter individual trips for TABLE view
   const filteredTrips = useMemo(() => {
@@ -218,7 +220,7 @@ export const DispatchKanban: React.FC<DispatchKanbanProps> = ({
                     ? 'bg-white dark:bg-industrial-800 text-amber-600 dark:text-amber-400 shadow-sm'
                     : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
-                title={SHOW_FIVE_STEP_PROGRESS ? 'Xem danh sách xe phẳng với thanh tiến trình mini stepper' : 'Xem danh sách xe dạng bảng chi tiết'}
+                title="Xem danh sách xe dạng bảng chi tiết"
               >
                 <TableProperties className="w-3.5 h-3.5" />
                 <span>Bảng Danh Sách Xe</span>
@@ -285,9 +287,9 @@ export const DispatchKanban: React.FC<DispatchKanbanProps> = ({
 
       {/* Trip Detail Modal */}
       <TripDetailModal
-        isOpen={!!detailTrip}
+        isOpen={!!liveDetailTrip}
         onClose={() => setDetailTrip(null)}
-        trip={detailTrip}
+        trip={liveDetailTrip}
         onOpenWeighing={onOpenWeighing}
         onOpenTicket={onOpenTicket}
       />

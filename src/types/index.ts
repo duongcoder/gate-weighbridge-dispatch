@@ -40,6 +40,52 @@ export type GateStep =
   | 'GATE_OUT'          // Kiểm tra cổng ra / In phiếu
   | 'COMPLETED';        // Hoàn tất
 
+export type TripStepCode =
+  | 'WEIGH_1'
+  | 'WAREHOUSE_IN'
+  | 'WAREHOUSE_OUT'
+  | 'WEIGH_2';
+
+export type TripStepStatus = 'COMPLETED' | 'CURRENT' | 'PENDING';
+
+export interface TripTimelineImage {
+  key: string;
+  label: string;
+  path: string;
+}
+
+export interface WarehouseScanLog {
+  inOutId: number;
+  direction: 'WAREHOUSE_IN' | 'WAREHOUSE_OUT' | 'WAREHOUSE' | string;
+  readerId?: number;
+  warehouseName: string;
+  expectedWarehouseName?: string;
+  scanTime?: string;
+  plate?: string;
+  ticketNo?: string;
+  rawFlag?: string;
+  isValid?: boolean | null;
+  note?: string;
+}
+
+export interface TripTimelineStep {
+  stepCode: TripStepCode;
+  stepNumber: number;
+  label: string;
+  status: TripStepStatus;
+  timestamp?: string;
+  locationOrReaderName?: string;
+  valueText?: string;
+  ticketNo?: string;
+  inOutId?: number;
+  note?: string;
+  isWarehouseValid?: boolean | null;
+  hasWrongWarehouseScan?: boolean;
+  scanCount?: number;
+  images?: string[];
+  imageItems?: TripTimelineImage[];
+}
+
 export type RelationType = '1-1' | '1-N' | 'N-1' | 'N-N';
 
 /** Bộ lọc "Trạng thái lệnh" ở tab Điều Phối Ghép Lệnh — CHỈ 2 chế độ (không còn "Tất cả") */
@@ -77,6 +123,12 @@ export interface OrderTrip {
   scaleOperator?: string;
   lane?: string;
   notes?: string;
+  /** Tên kho chỉ định trên lệnh (dbo.command.NameDepot) */
+  commandDepot?: string;
+  /** Tiến trình 4 bước chuẩn từ dbo.Weighing + dbo.InOut + dbo.SetInput */
+  timeline?: TripTimelineStep[];
+  /** Toàn bộ danh sách các lần quét QR vào/ra kho (kiểm soát đúng/nhầm kho qua PathImage4) */
+  warehouseScanLogs?: WarehouseScanLog[];
 }
 
 export interface DispatchOrder {

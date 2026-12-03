@@ -1,4 +1,5 @@
 import { api, API_BASE_URL } from './api';
+import type { TripTimelineStep, WarehouseScanLog } from '../types';
 
 export interface ReportFilter {
   tuNgay?: string; // YYYY-MM-DD
@@ -29,6 +30,10 @@ export interface WeighingReportItem {
   // Thông tin ảnh chụp lượt cân
   hasImage?: boolean;
   tableWeighingImageId?: string | null;
+  // Tiến trình 4 bước & kiểm soát đúng/nhầm kho (từ dbo.Weighing + dbo.InOut + dbo.SetInput)
+  commandDepot?: string | null;
+  steps?: TripTimelineStep[];
+  warehouseScanLogs?: WarehouseScanLog[];
 }
 
 export interface WeighingImageItem {

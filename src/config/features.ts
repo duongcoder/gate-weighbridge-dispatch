@@ -6,14 +6,14 @@
  */
 
 /**
- * Bật/tắt cột "TIẾN TRÌNH 5 BƯỚC (MINI STEPPER)" ở tab Điều Phối Ghép Lệnh.
+ * Bật/tắt tiến trình 4 bước chuẩn của từng lượt xe ở tab Điều Phối Ghép Lệnh:
+ *   1. Vào cổng & Cân lần 1 (Weighing.Mass) → 2. Vào kho (InOut MIN)
+ *   → 3. Ra kho (InOut MAX) → 4. Cân lần 2 & Ra cổng (Weighing.Tare/Net).
  *
- * - `false` (mặc định hiện tại): ẨN cột/khối stepper trên bảng danh sách xe.
- *   LƯU Ý: Toàn bộ logic chuyển bước (`advanceTripStep`), hoàn tất (`complete-vehicle`),
- *   in phiếu, xem chi tiết, giải phóng xe... VẪN HOẠT ĐỘNG BÌNH THƯỜNG.
- * - `true`: Hiển thị lại đầy đủ — dành cho khách hàng cần theo dõi quy trình 5 bước.
+ * - `true` (mặc định): Hiển thị Stepper 4 bước ngay dưới mỗi dòng xe và Timeline chi tiết trong modal.
+ * - `false`: Ẩn thanh Stepper 4 bước trên bảng.
  */
-export const SHOW_FIVE_STEP_PROGRESS = false;
+export const SHOW_FOUR_STEP_PROGRESS = true;
 
 /**
  * Bật/tắt chế độ "BẢNG DANH SÁCH XE" (bảng phẳng) ở tab Điều Phối Ghép Lệnh.

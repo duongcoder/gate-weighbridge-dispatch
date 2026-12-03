@@ -8,7 +8,8 @@ import {
   RelationType, 
   CommandStatus,
   VehicleStatus,
-  ScaleReading 
+  ScaleReading,
+  TripTimelineStep
 } from '../types';
 import { 
   INITIAL_COMMANDS, 
@@ -43,6 +44,61 @@ function saveStorage<T>(key: string, value: T) {
   } catch (err) {
     console.error('Failed to save to localStorage:', err);
   }
+}
+
+export function buildDefaultTimeline(trip?: Partial<OrderTrip>): TripTimelineStep[] {
+  const hasWeigh1 = trip?.firstWeight !== undefined && trip.firstWeight !== null && trip.firstWeight > 0;
+  const hasWeigh2 =
+    (trip?.secondWeight !== undefined && trip.secondWeight !== null && trip.secondWeight > 0) ||
+    (trip?.netWeight !== undefined && trip.netWeight !== null && trip.netWeight > 0);
+  const isClosed = trip?.step === 'COMPLETED' || trip?.isHistoricalRound === true;
+
+  const w1Label = hasWeigh1 ? `${trip!.firstWeight!.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Tấn` : undefined;
+  const w2Label =
+    trip?.secondWeight !== undefined && trip.secondWeight !== null && trip.secondWeight > 0
+      ? trip?.netWeight !== undefined && trip.netWeight > 0
+        ? `${trip.secondWeight.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} T · Net ${trip.netWeight.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} T`
+        : `${trip.secondWeight.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Tấn`
+      : hasWeigh2 && trip?.netWeight !== undefined
+      ? `Net ${trip.netWeight.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Tấn`
+      : undefined;
+
+  const completed = [hasWeigh1, false, false, hasWeigh2];
+  let highestIdx = -1;
+  for (let i = completed.length - 1; i >= 0; i--) {
+    if (completed[i]) {
+      highestIdx = i;
+      break;
+    }
+  }
+  const currentIdx = !isClosed && highestIdx < 3 ? highestIdx + 1 : -1;
+  const statusOf = (idx: number): TripTimelineStep['status'] =>
+    completed[idx] ? 'COMPLETED' : idx === currentIdx ? 'CURRENT' : 'PENDING';
+
+  return [
+    {
+      stepCode: 'WEIGH_1',
+      stepNumber: 1,
+      label: 'Vào cổng & Cân lần 1',
+      status: statusOf(0),
+      timestamp: trip?.firstWeightTime,
+      locationOrReaderName: hasWeigh1 ? 'Bàn cân điện tử' : undefined,
+      valueText: w1Label,
+      ticketNo: trip?.weighTicketNo,
+    },
+    { stepCode: 'WAREHOUSE_IN', stepNumber: 2, label: 'Vào kho', status: statusOf(1), ticketNo: trip?.weighTicketNo },
+    { stepCode: 'WAREHOUSE_OUT', stepNumber: 3, label: 'Ra kho', status: statusOf(2), ticketNo: trip?.weighTicketNo },
+    {
+      stepCode: 'WEIGH_2',
+      stepNumber: 4,
+      label: 'Cân lần 2 & Ra cổng',
+      status: statusOf(3),
+      timestamp: trip?.secondWeightTime,
+      locationOrReaderName: hasWeigh2 ? 'Bàn cân điện tử' : undefined,
+      valueText: w2Label,
+      ticketNo: trip?.weighTicketNo,
+    },
+  ];
 }
 
 class DispatchStoreManager {
@@ -305,6 +361,22 @@ class DispatchStoreManager {
             if (item.weighTicketNo) trip.weighTicketNo = item.weighTicketNo;
             if (item.weighDate) trip.weighDate = item.weighDate;
             if (item.weighTime) trip.weighTime = item.weighTime;
+            if (item.commandDepot) trip.commandDepot = item.commandDepot;
+
+            // ===== TIẾN TRÌNH 4 BƯỚC CHUẨN & LỊCH SỬ QUÉT KHO =====
+            trip.warehouseScanLogs = item.warehouseScanLogs
+              ? item.warehouseScanLogs.map((l) => ({ ...l }))
+              : [];
+
+            if (item.steps && item.steps.length > 0) {
+              trip.timeline = item.steps.map((s) => ({ ...s }));
+              const weigh1Step = item.steps.find((s) => s.stepCode === 'WEIGH_1');
+              const weigh2Step = item.steps.find((s) => s.stepCode === 'WEIGH_2');
+              if (weigh1Step?.timestamp) trip.firstWeightTime = weigh1Step.timestamp;
+              if (weigh2Step?.timestamp) trip.secondWeightTime = weigh2Step.timestamp;
+            } else {
+              trip.timeline = buildDefaultTimeline(trip);
+            }
 
             newTrips.push(trip);
           }

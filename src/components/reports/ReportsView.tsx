@@ -27,9 +27,58 @@ import {
   FileText
 } from 'lucide-react';
 import { formatWeight } from '../../utils/formatters';
+import { TripTimelineStep } from '../../types';
 import { WeighingImageModal } from './WeighingImageModal';
+import { TripTimelineStepper } from '../dispatch/TripTimelineStepper';
+import {
+  WarehouseScanHistoryModal,
+  WarehouseScanHistoryContext,
+} from '../dispatch/WarehouseScanHistoryModal';
 import { DateInputVN } from '../common/DateInputVN';
 import { usePolling, DEFAULT_POLL_INTERVAL_MS } from '../../hooks/usePolling';
+
+function buildReportFallbackSteps(item: WeighingReportItem): TripTimelineStep[] {
+  const hasWeigh1 = item.khoiLuongGross > 0;
+  const hasWeigh2 = item.khoiLuongTare > 0 || item.khoiLuongNet > 0;
+  const completed = [hasWeigh1, false, false, hasWeigh2];
+  let highestIdx = -1;
+  for (let i = completed.length - 1; i >= 0; i--) {
+    if (completed[i]) {
+      highestIdx = i;
+      break;
+    }
+  }
+  const currentIdx = !hasWeigh2 && highestIdx < 3 ? highestIdx + 1 : -1;
+  const statusOf = (idx: number): TripTimelineStep['status'] =>
+    completed[idx] ? 'COMPLETED' : idx === currentIdx ? 'CURRENT' : 'PENDING';
+
+  return [
+    {
+      stepCode: 'WEIGH_1',
+      stepNumber: 1,
+      label: 'Vào cổng & Cân lần 1',
+      status: statusOf(0),
+      timestamp: item.ngayGioCan,
+      locationOrReaderName: hasWeigh1 ? 'Bàn cân điện tử' : undefined,
+      valueText: hasWeigh1 ? `${item.khoiLuongGross.toFixed(2)} Tấn` : undefined,
+      ticketNo: item.soPhieu,
+    },
+    { stepCode: 'WAREHOUSE_IN', stepNumber: 2, label: 'Vào kho', status: statusOf(1), ticketNo: item.soPhieu },
+    { stepCode: 'WAREHOUSE_OUT', stepNumber: 3, label: 'Ra kho', status: statusOf(2), ticketNo: item.soPhieu },
+    {
+      stepCode: 'WEIGH_2',
+      stepNumber: 4,
+      label: 'Cân lần 2 & Ra cổng',
+      status: statusOf(3),
+      timestamp: hasWeigh2 ? item.ngayGioCan : undefined,
+      locationOrReaderName: hasWeigh2 ? 'Bàn cân điện tử' : undefined,
+      valueText: hasWeigh2
+        ? `${item.khoiLuongTare.toFixed(2)} T · Net ${item.khoiLuongNet.toFixed(2)} T`
+        : undefined,
+      ticketNo: item.soPhieu,
+    },
+  ];
+}
 
 export const ReportsView: React.FC = () => {
   // Filter States
@@ -62,6 +111,29 @@ export const ReportsView: React.FC = () => {
 
   // Selected item for Image Modal (xem ảnh chụp lượt cân)
   const [imageTicket, setImageTicket] = useState<WeighingReportItem | null>(null);
+
+  // Selected item for Warehouse QR Scan History Modal
+  const [warehouseLogsState, setWarehouseLogsState] = useState<{
+    soPhieu: string;
+    fallbackItem: WeighingReportItem;
+    focusStepCode: 'WAREHOUSE_IN' | 'WAREHOUSE_OUT';
+  } | null>(null);
+
+  const liveWarehouseItem = warehouseLogsState
+    ? summary.items.find((x) => x.soPhieu === warehouseLogsState.soPhieu) || warehouseLogsState.fallbackItem
+    : null;
+
+  const warehouseModalContext = useMemo<WarehouseScanHistoryContext | null>(() => {
+    if (!liveWarehouseItem) return null;
+    return {
+      plateNumber: liveWarehouseItem.bienSoXe,
+      driverName: liveWarehouseItem.laiXe,
+      material: liveWarehouseItem.hangHoa,
+      weighTicketNo: liveWarehouseItem.soPhieu,
+      commandDepot: liveWarehouseItem.commandDepot,
+      warehouseScanLogs: liveWarehouseItem.warehouseScanLogs,
+    };
+  }, [liveWarehouseItem]);
 
   // Fetch report data (silent = true → tải ngầm, không bật spinner)
   const fetchReport = useCallback(async (silent = false) => {
@@ -487,12 +559,13 @@ export const ReportsView: React.FC = () => {
                 <th className="py-2.5 px-3 text-right text-emerald-600 dark:text-emerald-400">Hàng (Net)</th>
                 <th className="py-2.5 px-3">Cân Viên</th>
                 <th className="py-2.5 px-3 text-center print:hidden">Thao Tác</th>
+                <th className="py-2.5 px-3 text-center w-[180px] min-w-[175px] print:hidden">Tiến Trình</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-industrial-800/80">
               {summary.items.length === 0 ? (
                 <tr>
-                  <td colSpan={13} className="py-12 text-center text-slate-400">
+                  <td colSpan={14} className="py-12 text-center text-slate-400">
                     <FileText className="w-8 h-8 mx-auto mb-2 text-slate-300 dark:text-industrial-700" />
                     Không tìm thấy dữ liệu cân nào trong khoảng thời gian đã chọn.
                   </td>
@@ -540,10 +613,10 @@ export const ReportsView: React.FC = () => {
                     <td className="py-2.5 px-3 text-right font-mono font-black text-emerald-600 dark:text-emerald-400">
                       {it.khoiLuongNet.toFixed(2)} T
                     </td>
-                    <td className="py-2.5 px-3 text-slate-500 dark:text-slate-400 text-[11px] truncate" title={it.nguoiCan}>
+                    <td className="py-2.5 px-3 align-middle text-slate-500 dark:text-slate-400 text-[11px] truncate" title={it.nguoiCan}>
                       {it.nguoiCan}
                     </td>
-                    <td className="py-2.5 px-3 text-center print:hidden">
+                    <td className="py-2.5 px-3 align-middle text-center print:hidden">
                       <div className="flex items-center justify-center gap-1">
                         <button
                           type="button"
@@ -567,6 +640,20 @@ export const ReportsView: React.FC = () => {
                           <Camera className="w-4 h-4" />
                         </button>
                       </div>
+                    </td>
+                    <td className="py-2 px-2.5 align-middle w-[180px] min-w-[175px] text-center print:hidden">
+                      <TripTimelineStepper
+                        steps={it.steps && it.steps.length === 4 ? it.steps : buildReportFallbackSteps(it)}
+                        warehouseScanLogs={it.warehouseScanLogs}
+                        commandDepot={it.commandDepot}
+                        onOpenWarehouseLogs={(focusStepCode) =>
+                          setWarehouseLogsState({
+                            soPhieu: it.soPhieu,
+                            fallbackItem: it,
+                            focusStepCode,
+                          })
+                        }
+                      />
                     </td>
                   </tr>
                 ))
@@ -766,6 +853,16 @@ export const ReportsView: React.FC = () => {
         isOpen={!!imageTicket}
         onClose={() => setImageTicket(null)}
         ticket={imageTicket}
+      />
+
+      {/* =========================================================================
+          6. WAREHOUSE QR SCAN HISTORY MODAL (Lịch sử quét QR vào/ra kho)
+          ========================================================================= */}
+      <WarehouseScanHistoryModal
+        isOpen={!!warehouseLogsState}
+        onClose={() => setWarehouseLogsState(null)}
+        context={warehouseModalContext}
+        focusStepCode={warehouseLogsState?.focusStepCode}
       />
     </div>
   );

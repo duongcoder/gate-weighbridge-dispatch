@@ -7,6 +7,7 @@ export interface BackendOrderItem {
   commandName?: string;
   goodName?: string;
   customer?: string;
+  commandDepot?: string;
   idCard: number;
   bsx?: string;
   bsContainer?: string;
@@ -36,6 +37,48 @@ export interface BackendOrderItem {
   commandWeighedTons?: number;
   /** Nhãn trạng thái tương ứng (đồng bộ với tab Quản Lý Lệnh) */
   commandStatusText?: string;
+  /** Tiến trình 4 bước của từng lượt xe */
+  steps?: BackendOrderStepItem[];
+  /** Danh sách lịch sử quét QR vào/ra kho */
+  warehouseScanLogs?: BackendWarehouseScanLogItem[];
+}
+
+export interface BackendWarehouseScanLogItem {
+  inOutId: number;
+  direction: string;
+  readerId?: number;
+  warehouseName: string;
+  expectedWarehouseName?: string;
+  scanTime?: string;
+  plate?: string;
+  ticketNo?: string;
+  rawFlag?: string;
+  isValid?: boolean | null;
+  note?: string;
+}
+
+export interface BackendOrderStepImageItem {
+  key: string;
+  label: string;
+  path: string;
+}
+
+export interface BackendOrderStepItem {
+  stepCode: 'WEIGH_1' | 'WAREHOUSE_IN' | 'WAREHOUSE_OUT' | 'WEIGH_2';
+  stepNumber: number;
+  label: string;
+  status: 'COMPLETED' | 'CURRENT' | 'PENDING';
+  timestamp?: string;
+  locationOrReaderName?: string;
+  valueText?: string;
+  ticketNo?: string;
+  inOutId?: number;
+  note?: string;
+  isWarehouseValid?: boolean | null;
+  hasWrongWarehouseScan?: boolean;
+  scanCount?: number;
+  images?: string[];
+  imageItems?: BackendOrderStepImageItem[];
 }
 
 /** Payload hoàn tất lệnh điều phối (POST /api/orders/complete-order) */
