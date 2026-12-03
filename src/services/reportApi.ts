@@ -4,7 +4,8 @@ import type { TripTimelineStep, WarehouseScanLog } from '../types';
 export interface ReportFilter {
   tuNgay?: string; // YYYY-MM-DD
   denNgay?: string; // YYYY-MM-DD
-  nghiepVu?: string; // 'Tất cả' | 'Nhập hàng' | 'Xuất hàng' | 'Nội bộ' | 'Cân dịch vụ'
+  nghiepVu?: string; // 'Tất cả' | 'Cân nhập' | 'Cân xuất' | 'Nội bộ' | 'Cân dịch vụ'
+  search?: string;
   khachHang?: string;
   hangHoa?: string;
   bienSoXe?: string;
@@ -405,7 +406,11 @@ export const reportApi = {
         params: {
           TuNgay: filters.tuNgay,
           DenNgay: filters.denNgay,
+          FromDate: filters.tuNgay,
+          ToDate: filters.denNgay,
           NghiepVu: filters.nghiepVu,
+          TradeType: filters.nghiepVu,
+          Search: filters.search,
           KhachHang: filters.khachHang,
           HangHoa: filters.hangHoa,
           BienSoXe: filters.bienSoXe,
@@ -447,7 +452,31 @@ function filterLocalWeighings(filter: ReportFilter): ReportSummary {
 
   if (filter.nghiepVu && filter.nghiepVu !== 'ALL' && filter.nghiepVu !== 'Tất cả') {
     const nv = filter.nghiepVu.toLowerCase();
-    list = list.filter((item) => item.nghiepVu.toLowerCase().includes(nv));
+    list = list.filter((item) => {
+      const op = item.nghiepVu.toLowerCase();
+      if (nv.includes('nhập') && op.includes('nhập')) return true;
+      if (nv.includes('xuất') && op.includes('xuất')) return true;
+      return op.includes(nv);
+    });
+  }
+
+  if (filter.search) {
+    const q = filter.search.toLowerCase().trim();
+    const qPlate = q.replace(/[\s.-]/g, '');
+    list = list.filter((item) => {
+      const normPlate = item.bienSoXe.toLowerCase().replace(/[\s.-]/g, '');
+      return (
+        item.soPhieu.toLowerCase().includes(q) ||
+        item.bienSoXe.toLowerCase().includes(q) ||
+        normPlate.includes(qPlate) ||
+        item.laiXe.toLowerCase().includes(q) ||
+        item.khachHang.toLowerCase().includes(q) ||
+        (item.buyer || '').toLowerCase().includes(q) ||
+        (item.seller || '').toLowerCase().includes(q) ||
+        item.hangHoa.toLowerCase().includes(q) ||
+        item.nguoiCan.toLowerCase().includes(q)
+      );
+    });
   }
 
   if (filter.bienSoXe) {

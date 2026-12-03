@@ -77,18 +77,25 @@ function buildReportFallbackSteps(item: WeighingReportItem): TripTimelineStep[] 
   ];
 }
 
+function toLocalIsoDate(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 export const ReportsView: React.FC = () => {
-  // Filter States
+  // Filter States (local YYYY-MM-DD, tránh lệch múi giờ UTC)
   const now = new Date();
-  const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1)
-    .toISOString()
-    .split('T')[0];
-  const todayStr = now.toISOString().split('T')[0];
+  const firstDayOfMonth = toLocalIsoDate(new Date(now.getFullYear(), now.getMonth(), 1));
+  const todayStr = toLocalIsoDate(now);
 
   const [tuNgay, setTuNgay] = useState<string>(firstDayOfMonth);
   const [denNgay, setDenNgay] = useState<string>(todayStr);
   const [nghiepVu, setNghiepVu] = useState<string>('Tất cả');
-  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [searchInput, setSearchInput] = useState<string>('');
+  const [appliedSearch, setAppliedSearch] = useState<string>('');
+  const [filterTick, setFilterTick] = useState<number>(0);
   const [pageIndex, setPageIndex] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(20);
 
@@ -145,10 +152,8 @@ export const ReportsView: React.FC = () => {
         pageSize,
       };
 
-      if (searchQuery.trim()) {
-        filters.bienSoXe = searchQuery.trim();
-        filters.khachHang = searchQuery.trim();
-        filters.hangHoa = searchQuery.trim();
+      if (appliedSearch.trim()) {
+        filters.search = appliedSearch.trim();
       }
 
       const res = await reportApi.getWeighingReport(filters);
@@ -158,11 +163,25 @@ export const ReportsView: React.FC = () => {
     } finally {
       if (!silent) setLoading(false);
     }
-  }, [tuNgay, denNgay, nghiepVu, searchQuery, pageIndex, pageSize]);
+  }, [tuNgay, denNgay, nghiepVu, appliedSearch, pageIndex, pageSize]);
 
   useEffect(() => {
+    void filterTick;
     fetchReport();
-  }, [fetchReport]);
+  }, [fetchReport, filterTick]);
+
+  const handleApplyFilter = () => {
+    setAppliedSearch(searchInput.trim());
+    setPageIndex(1);
+    setFilterTick((t) => t + 1);
+  };
+
+  const handleClearSearch = () => {
+    setSearchInput('');
+    setAppliedSearch('');
+    setPageIndex(1);
+    setFilterTick((t) => t + 1);
+  };
 
   // Polling giám sát realtime: tự động làm mới nhật ký cân & KPI ngầm mỗi 2 giây
   usePolling(() => {
@@ -179,7 +198,7 @@ export const ReportsView: React.FC = () => {
   const handlePreset7Days = () => {
     const d = new Date();
     d.setDate(d.getDate() - 7);
-    setTuNgay(d.toISOString().split('T')[0]);
+    setTuNgay(toLocalIsoDate(d));
     setDenNgay(todayStr);
     setPageIndex(1);
   };
@@ -408,8 +427,8 @@ export const ReportsView: React.FC = () => {
               className="px-3 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-industrial-700 bg-slate-50 dark:bg-industrial-950 text-industrial-900 dark:text-white font-medium focus:ring-2 focus:ring-amber-500 focus:outline-none"
             >
               <option value="Tất cả">Tất cả nghiệp vụ</option>
-              <option value="Nhập hàng">Nhập hàng</option>
-              <option value="Xuất hàng">Xuất hàng</option>
+              <option value="Cân nhập">Cân nhập</option>
+              <option value="Cân xuất">Cân xuất</option>
               <option value="Nội bộ">Vận chuyển nội bộ</option>
               <option value="Cân dịch vụ">Cân dịch vụ</option>
             </select>
@@ -419,18 +438,36 @@ export const ReportsView: React.FC = () => {
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && setPageIndex(1)}
-              placeholder="Nhập biển số xe, khách hàng hoặc tên hàng hóa..."
-              className="w-full pl-9 pr-20 py-1.5 text-xs rounded-lg bg-slate-50 dark:bg-industrial-950 border border-slate-300 dark:border-industrial-700 text-industrial-900 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-amber-500 focus:outline-none"
+              value={searchInput}
+              onChange={(e) => {
+                const nextVal = e.target.value;
+                setSearchInput(nextVal);
+                if (nextVal === '' && appliedSearch !== '') {
+                  setAppliedSearch('');
+                  setPageIndex(1);
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  handleApplyFilter();
+                }
+              }}
+              placeholder="Tìm biển số xe, số phiếu, khách hàng, hàng hóa..."
+              className="w-full pl-9 pr-24 py-1.5 text-xs rounded-lg bg-slate-50 dark:bg-industrial-950 border border-slate-300 dark:border-industrial-700 text-industrial-900 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-amber-500 focus:outline-none"
             />
+            {searchInput && (
+              <button
+                type="button"
+                onClick={handleClearSearch}
+                className="absolute right-16 top-1/2 -translate-y-1/2 px-1.5 py-0.5 text-[11px] font-bold text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                title="Xóa từ khóa"
+              >
+                ✕
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => {
-                setPageIndex(1);
-                fetchReport();
-              }}
+              onClick={handleApplyFilter}
               className="absolute right-1 top-1 bottom-1 px-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded text-xs font-bold transition flex items-center gap-1"
             >
               <Search className="w-3 h-3" />
