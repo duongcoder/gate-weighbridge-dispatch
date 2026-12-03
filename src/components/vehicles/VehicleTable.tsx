@@ -102,12 +102,12 @@ export const VehicleTable: React.FC<VehicleTableProps> = ({
         <table className="w-full text-left border-collapse text-xs min-w-[850px]">
           <thead>
             <tr className="border-b border-slate-200 dark:border-industrial-800 bg-slate-50 dark:bg-industrial-950 text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider">
-              <th className="p-3 w-36">Biển Số Xe</th>
-              <th className="p-3 w-32">Cấp Cành</th>
-              <th className="p-3">Lái Xe & Liên Hệ</th>
-              <th className="p-3">Đơn Vị Vận Tải</th>
-              <th className="p-3 w-36 text-center">Trạng Thái</th>
-              <th className="p-3 w-36 text-right">Thao Tác</th>
+              <th className="p-3 w-40 whitespace-nowrap">Biển Số Xe</th>
+              <th className="p-3 w-36 whitespace-nowrap">Cấp Cành</th>
+              <th className="p-3 whitespace-nowrap">Lái Xe & Liên Hệ</th>
+              <th className="p-3 whitespace-nowrap">Đơn Vị Vận Tải</th>
+              <th className="p-3 w-44 text-center whitespace-nowrap">Trạng Thái</th>
+              <th className="p-3 w-36 text-right whitespace-nowrap">Thao Tác</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-200 dark:divide-industrial-800">
@@ -130,12 +130,12 @@ export const VehicleTable: React.FC<VehicleTableProps> = ({
                     title="Bấm để chỉnh sửa phương tiện"
                     className="cursor-pointer hover:bg-slate-50/80 dark:hover:bg-industrial-800/50 transition-colors"
                   >
-                    <td className="p-3">
-                      <div className="font-mono font-black text-sm text-industrial-900 dark:text-white bg-slate-100 dark:bg-industrial-800 px-2 py-0.5 rounded border border-slate-300 dark:border-industrial-700 inline-block">
+                    <td className="p-3 whitespace-nowrap">
+                      <div className="font-mono font-black text-sm text-industrial-900 dark:text-white bg-slate-100 dark:bg-industrial-800 px-2 py-0.5 rounded border border-slate-300 dark:border-industrial-700 inline-block whitespace-nowrap">
                         {veh.plateNumber || '---'}
                       </div>
                     </td>
-                    <td className="p-3 font-mono text-slate-600 dark:text-slate-400">
+                    <td className="p-3 font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
                       {veh.trailerPlate || '---'}
                     </td>
                     <td className="p-3">
@@ -150,7 +150,7 @@ export const VehicleTable: React.FC<VehicleTableProps> = ({
                     <td className="p-3 text-slate-700 dark:text-slate-300 font-medium">
                       {veh.transportCompany || '---'}
                     </td>
-                    <td className="p-3 text-center">
+                    <td className="p-3 text-center whitespace-nowrap">
                       <div className="flex flex-col items-center gap-1">
                         <VehicleStatusBadge status={veh.status} />
                         {linkedTrip && (
@@ -160,7 +160,7 @@ export const VehicleTable: React.FC<VehicleTableProps> = ({
                         )}
                       </div>
                     </td>
-                    <td className="p-3 text-right">
+                    <td className="p-3 text-right whitespace-nowrap">
                       <div className="flex items-center justify-end gap-1.5">
                         {veh.status === 'Rảnh (Idle)' && (
                           <Authorize form="Frm_DispatchOrder" action="them" mode="disable">

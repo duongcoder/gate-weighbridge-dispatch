@@ -211,15 +211,15 @@ export const CommandTable: React.FC<CommandTableProps> = ({
                   )}
                 </button>
               </th>
-              <th className="p-3 w-28">Mã Lệnh</th>
-              <th className="p-3 w-28">Loại Lệnh</th>
-              <th className="p-3">Bên Mua</th>
-              <th className="p-3">Bên Bán</th>
-              <th className="p-3">Hàng Hóa / Vật Tư</th>
-              <th className="p-3 w-48">Tiến Độ Khối Lượng</th>
-              <th className="p-3 w-32 text-center">Trạng Thái</th>
-              <th className="p-3 w-28">Ngày Tạo</th>
-              <th className="p-3 w-36 text-right">Thao Tác</th>
+              <th className="p-3 w-28 whitespace-nowrap">Mã Lệnh</th>
+              <th className="p-3 w-28 whitespace-nowrap">Loại Lệnh</th>
+              <th className="p-3 whitespace-nowrap">Bên Mua</th>
+              <th className="p-3 whitespace-nowrap">Bên Bán</th>
+              <th className="p-3 whitespace-nowrap">Hàng Hóa / Vật Tư</th>
+              <th className="p-3 w-52 whitespace-nowrap">Tiến Độ Khối Lượng</th>
+              <th className="p-3 w-36 text-center whitespace-nowrap">Trạng Thái</th>
+              <th className="p-3 w-28 whitespace-nowrap">Ngày Tạo</th>
+              <th className="p-3 w-32 text-right whitespace-nowrap">Thao Tác</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-200 dark:divide-industrial-800">
@@ -262,18 +262,18 @@ export const CommandTable: React.FC<CommandTableProps> = ({
                         )}
                       </button>
                     </td>
-                    <td className="p-3 font-mono font-bold text-amber-600 dark:text-amber-400">
+                    <td className="p-3 font-mono font-bold text-amber-600 dark:text-amber-400 whitespace-nowrap">
                       {cmd.code}
                     </td>
-                    <td className="p-3">
-                      <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 dark:bg-industrial-800 text-slate-700 dark:text-slate-300">
+                    <td className="p-3 whitespace-nowrap">
+                      <span className="inline-block whitespace-nowrap px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 dark:bg-industrial-800 text-slate-700 dark:text-slate-300">
                         {cmd.type}
                       </span>
                     </td>
-                    <td className="p-3 font-medium text-industrial-900 dark:text-white max-w-[200px] truncate" title={cmd.customer || ''}>
+                    <td className="p-3 font-medium text-industrial-900 dark:text-white max-w-[280px] xl:max-w-[360px] truncate" title={cmd.customer || ''}>
                       {cmd.customer || '---'}
                     </td>
-                    <td className="p-3 text-slate-600 dark:text-slate-400 max-w-[200px] truncate" title={cmd.seller || ''}>
+                    <td className="p-3 text-slate-600 dark:text-slate-400 max-w-[260px] xl:max-w-[340px] truncate" title={cmd.seller || ''}>
                       {cmd.seller || '---'}
                     </td>
                     <td className="p-3 text-slate-700 dark:text-slate-300">
@@ -304,13 +304,13 @@ export const CommandTable: React.FC<CommandTableProps> = ({
                         </div>
                       </div>
                     </td>
-                    <td className="p-3 text-center">
+                    <td className="p-3 text-center whitespace-nowrap">
                       <CommandStatusBadge status={cmd.status} />
                     </td>
-                    <td className="p-3 text-slate-500 dark:text-slate-400 font-mono text-[11px]">
+                    <td className="p-3 text-slate-500 dark:text-slate-400 font-mono text-[11px] whitespace-nowrap">
                       {formatDateOnly(cmd.createdAt)}
                     </td>
-                    <td className="p-3 text-right">
+                    <td className="p-3 text-right whitespace-nowrap">
                       <div className="flex items-center justify-end gap-1.5">
                         <Authorize form="Frm_DispatchOrder" action="them" mode="disable">
                           <button

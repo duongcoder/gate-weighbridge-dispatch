@@ -49,7 +49,7 @@ export const CHUC_NANG_LIST: ChucNang[] = [
   {
     MaChucNang: 'Frm_Reports',
     TenChucNang: 'Báo Cáo & Thống Kê',
-    MoTa: 'Nhật ký cân xe, báo cáo sản lượng Net và phân tích trạm cân',
+    MoTa: 'Nhật ký cân xe, báo cáo sản lượng hàng và phân tích trạm cân',
     Nhom: 'Trạm cân điện tử',
   },
 ];

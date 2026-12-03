@@ -53,14 +53,17 @@ export function buildDefaultTimeline(trip?: Partial<OrderTrip>): TripTimelineSte
     (trip?.netWeight !== undefined && trip.netWeight !== null && trip.netWeight > 0);
   const isClosed = trip?.step === 'COMPLETED' || trip?.isHistoricalRound === true;
 
-  const w1Label = hasWeigh1 ? `${trip!.firstWeight!.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Tấn` : undefined;
+  const formatKgVal = (v: number) =>
+    `${(Math.round(v * 100) / 100).toLocaleString('vi-VN', { minimumFractionDigits: 0, maximumFractionDigits: 2 })} kg`;
+
+  const w1Label = hasWeigh1 ? formatKgVal(trip!.firstWeight!) : undefined;
   const w2Label =
     trip?.secondWeight !== undefined && trip.secondWeight !== null && trip.secondWeight > 0
       ? trip?.netWeight !== undefined && trip.netWeight > 0
-        ? `${trip.secondWeight.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} T · Net ${trip.netWeight.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} T`
-        : `${trip.secondWeight.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Tấn`
+        ? `${formatKgVal(trip.secondWeight)} · Hàng ${formatKgVal(trip.netWeight)}`
+        : formatKgVal(trip.secondWeight)
       : hasWeigh2 && trip?.netWeight !== undefined
-      ? `Net ${trip.netWeight.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Tấn`
+      ? `Hàng ${formatKgVal(trip.netWeight)}`
       : undefined;
 
   const completed = [hasWeigh1, false, false, hasWeigh2];
@@ -117,8 +120,8 @@ class DispatchStoreManager {
     isStable: true,
     isZero: true,
     scaleId: 'SCALE-01',
-    scaleName: 'Cân Bàn Điện Tử 80 Tấn (Làn 1)',
-    unit: 'TẤN',
+    scaleName: 'Cân Bàn Điện Tử 80.000 kg (Làn 1)',
+    unit: 'KG',
     lastUpdated: new Date().toISOString(),
   };
 
@@ -347,7 +350,7 @@ class DispatchStoreManager {
               trip.notes = `Ghép lại xe ${item.bsx} vào lệnh ${orderCode}`;
             }
 
-            // ===== DỮ LIỆU CÂN THỰC TẾ từ dbo.Weighing (đơn vị Tấn) =====
+            // ===== DỮ LIỆU CÂN THỰC TẾ từ dbo.Weighing (đơn vị kg) =====
             // Chỉ ghi đè khi CSDL thực sự CÓ số liệu (tránh xoá giá trị đang có khi thiếu phiếu cân).
             if (item.firstWeigh !== undefined) {
               trip.firstWeight = item.firstWeigh;

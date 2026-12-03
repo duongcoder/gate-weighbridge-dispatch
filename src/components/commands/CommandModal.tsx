@@ -41,7 +41,7 @@ export const CommandModal: React.FC<CommandModalProps> = ({
   const [type, setType] = useState<CommandType>('Nhập hàng');
   const [customer, setCustomer] = useState('');
   const [material, setMaterial] = useState('');
-  const [targetWeight, setTargetWeight] = useState<number>(100);
+  const [targetWeight, setTargetWeight] = useState<number>(100000);
   const [status, setStatus] = useState<CommandStatus>('Không kích hoạt');
   const [notes, setNotes] = useState('');
   const [seller, setSeller] = useState('');
@@ -83,7 +83,7 @@ export const CommandModal: React.FC<CommandModalProps> = ({
       setType('Nhập hàng');
       setCustomer('');
       setMaterial('');
-      setTargetWeight(100);
+      setTargetWeight(100000);
       setStatus('Không kích hoạt');
       setNotes('');
       setSeller('');
@@ -214,17 +214,17 @@ export const CommandModal: React.FC<CommandModalProps> = ({
 
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">
-              Khối Lượng Kế Hoạch (Tấn)
+              Khối Lượng Kế Hoạch (kg)
             </label>
             <input
               type="number"
-              step="0.01"
-              min="0.1"
+              step="100"
+              min="1"
               required
               value={targetWeight}
               onChange={(e) => setTargetWeight(parseFloat(e.target.value) || 0)}
               className="w-full px-3 py-2 text-sm font-mono font-bold rounded-lg border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none"
-              placeholder="100.00"
+              placeholder="100000"
             />
           </div>
         </div>

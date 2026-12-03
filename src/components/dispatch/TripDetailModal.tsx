@@ -482,7 +482,7 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center text-xs">
               <div className="p-2.5 rounded-lg bg-white dark:bg-industrial-900 border border-slate-200 dark:border-industrial-800 font-mono">
-                <span className="text-[10px] text-slate-400 uppercase block">{isInbound ? 'Cân Lần 1 (Cân Tổng Gross)' : 'Cân Lần 1 (Mass)'}</span>
+                <span className="text-[10px] text-slate-400 uppercase block">{isInbound ? 'Cân Lần 1 (Cân Tổng)' : 'Cân Lần 1'}</span>
                 <span className="text-base font-black text-amber-600 dark:text-amber-400 block mt-1">
                   {formatWeight(trip.firstWeight)}
                 </span>
@@ -492,7 +492,7 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
               </div>
 
               <div className="p-2.5 rounded-lg bg-white dark:bg-industrial-900 border border-slate-200 dark:border-industrial-800 font-mono">
-                <span className="text-[10px] text-slate-400 uppercase block">{isInbound ? 'Cân Lần 2 (Cân Bì Tare)' : 'Cân Lần 2 (Tare)'}</span>
+                <span className="text-[10px] text-slate-400 uppercase block">{isInbound ? 'Cân Lần 2 (Cân Bì)' : 'Cân Lần 2'}</span>
                 <span className="text-base font-black text-indigo-600 dark:text-indigo-400 block mt-1">
                   {formatWeight(trip.secondWeight)}
                 </span>
@@ -502,7 +502,7 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
               </div>
 
               <div className="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 font-mono">
-                <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold uppercase block">Khối Lượng Hàng Ròng (Net)</span>
+                <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold uppercase block">Khối Lượng Hàng Ròng</span>
                 <span className="text-lg font-black text-emerald-600 dark:text-emerald-400 block mt-0.5">
                   {formatWeight(trip.netWeight)}
                 </span>

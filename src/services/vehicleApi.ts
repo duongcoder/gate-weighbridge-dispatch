@@ -39,7 +39,7 @@ export function mapBackendVehicleToFrontend(item: BackendVehicleItem): VehicleCa
     driverName: item.driverName || 'Tài xế vãng lai',
     driverPhone: item.driverPhone || '098-XXX-XXXX',
     transportCompany: item.transportCompany || 'Đội xe nội bộ',
-    defaultTareWeight: item.defaultTareWeight || 14.5,
+    defaultTareWeight: item.defaultTareWeight || 14500,
     status: (item.status as VehicleStatus) || (item.statusCode ? 'Rảnh (Idle)' : 'Đang trong trạm (In-Station)'),
     lastActiveAt: item.lastActiveAt || new Date().toISOString(),
   };

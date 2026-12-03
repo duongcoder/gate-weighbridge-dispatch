@@ -2,12 +2,34 @@
  * Vietnamese Industrial Logistics formatting utilities
  */
 
-export function formatWeight(tons?: number, unit: 'TẤN' | 'KG' = 'TẤN'): string {
-  if (tons === undefined || tons === null || isNaN(tons)) return '---';
-  if (unit === 'KG') {
-    return `${Math.round(tons * 1000).toLocaleString('vi-VN')} kg`;
-  }
-  return `${tons.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Tấn`;
+/**
+ * Định dạng số lượng theo chuẩn Việt Nam (phân tách hàng nghìn bằng dấu chấm, tối đa 2 chữ số thập phân, bỏ .00 thừa).
+ * Ví dụ: 6610 -> "6.610", 704770 -> "704.770", 2780.5 -> "2.780,5"
+ */
+export function formatKgNumber(kg?: number | null): string {
+  if (kg === undefined || kg === null || isNaN(kg)) return '---';
+  const rounded = Math.round(kg * 100) / 100;
+  return rounded.toLocaleString('vi-VN', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  });
+}
+
+/**
+ * Hàm định dạng khối lượng chuẩn toàn hệ thống theo đơn vị kg.
+ * Ví dụ: formatWeightKg(6610) -> "6.610 kg"; formatWeightKg(6610, false) -> "6.610"
+ */
+export function formatWeightKg(kg?: number | null, includeUnit = true): string {
+  if (kg === undefined || kg === null || isNaN(kg)) return '---';
+  const formatted = formatKgNumber(kg);
+  return includeUnit ? `${formatted} kg` : formatted;
+}
+
+/**
+ * Alias tương thích — toàn bộ hệ thống sử dụng đơn vị gốc kg.
+ */
+export function formatWeight(kg?: number | null): string {
+  return formatWeightKg(kg, true);
 }
 
 export function formatPlate(plate: string): string {

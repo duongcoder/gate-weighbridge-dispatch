@@ -26,11 +26,11 @@ export const DISPATCH_TABLE_MIN_WIDTH = 'min-w-[720px]';
 export const DispatchTableHead: React.FC = () => (
   <thead>
     <tr className="border-b border-slate-200 dark:border-industrial-800 bg-slate-50 dark:bg-industrial-950 text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider">
-      <th className="p-3 w-40">Biển Số Xe & Lái Xe</th>
-      <th className="p-3 w-52">Lệnh & Mặt Hàng</th>
-      <th className="p-3 w-28">Nghiệp Vụ</th>
-      <th className="p-3 w-44 text-center">Số Cân (Lần 1 / 2 / Ròng)</th>
-      <th className="p-3 w-24 text-right">Xử Lý Nhanh</th>
+      <th className="p-3 w-48 whitespace-nowrap">Biển Số Xe & Lái Xe</th>
+      <th className="p-3 whitespace-nowrap">Lệnh & Mặt Hàng</th>
+      <th className="p-3 w-36 whitespace-nowrap">Nghiệp Vụ</th>
+      <th className="p-3 w-52 text-center whitespace-nowrap">Số Cân (Lần 1 / 2 / Ròng)</th>
+      <th className="p-3 w-28 text-right whitespace-nowrap">Xử Lý Nhanh</th>
     </tr>
   </thead>
 );
@@ -79,7 +79,7 @@ export const TripTableRow: React.FC<TripTableRowProps> = ({
             {trip.plateNumber}
           </span>
         </div>
-        <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5 max-w-[130px]">
+        <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5 max-w-[200px] xl:max-w-[260px]">
           {trip.driverName}
         </div>
       </td>
@@ -92,7 +92,7 @@ export const TripTableRow: React.FC<TripTableRowProps> = ({
           </span>
           <span className="text-[10px] text-slate-400">({parentOrder?.relationType})</span>
         </div>
-        <div className="font-bold text-industrial-900 dark:text-white truncate max-w-[180px]" title={primaryCommand?.material}>
+        <div className="font-bold text-industrial-900 dark:text-white truncate max-w-[260px] xl:max-w-[380px]" title={primaryCommand?.material}>
           {primaryCommand?.material || '---'}
         </div>
       </td>

@@ -225,8 +225,8 @@ export function App() {
         </div>
       )}
 
-      {/* 4. Main Body Content Area */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+      {/* 4. Main Body Content Area — Full-width 100% */}
+      <main className="w-full max-w-none px-4 sm:px-6 lg:px-8 py-6">
         {!isAuthenticated ? (
           <div className="py-20 text-center space-y-4">
             <div className="w-16 h-16 rounded-2xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto text-2xl font-bold">

@@ -25,7 +25,7 @@ export const QuickCheckinModal: React.FC<QuickCheckinModalProps> = ({
   const [driverName, setDriverName] = useState('');
   const [driverPhone, setDriverPhone] = useState('');
   const [transportCompany, setTransportCompany] = useState('');
-  const [tareWeight, setTareWeight] = useState<number>(13.5);
+  const [tareWeight, setTareWeight] = useState<number>(13500);
   const [selectedCommandId, setSelectedCommandId] = useState<string>('');
   const [isExistingVehicle, setIsExistingVehicle] = useState(false);
   const [matchedVehicleId, setMatchedVehicleId] = useState<string | null>(null);
@@ -38,7 +38,7 @@ export const QuickCheckinModal: React.FC<QuickCheckinModalProps> = ({
       setDriverName('');
       setDriverPhone('');
       setTransportCompany('');
-      setTareWeight(13.5);
+      setTareWeight(13500);
       setSelectedCommandId(commands.length > 0 ? commands[0].id : '');
       setIsExistingVehicle(false);
       setMatchedVehicleId(null);
@@ -227,10 +227,10 @@ export const QuickCheckinModal: React.FC<QuickCheckinModalProps> = ({
               />
             </div>
             <div>
-              <label className="block text-xs text-slate-500 mb-1">Khối lượng bì mặc định (Tấn)</label>
+              <label className="block text-xs text-slate-500 mb-1">Khối lượng bì mặc định (kg)</label>
               <input
                 type="number"
-                step="0.01"
+                step="10"
                 value={tareWeight}
                 onChange={(e) => setTareWeight(parseFloat(e.target.value) || 0)}
                 className="w-full px-3 py-2 text-xs font-mono font-bold rounded-lg border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white"

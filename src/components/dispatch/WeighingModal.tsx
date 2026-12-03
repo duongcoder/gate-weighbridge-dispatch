@@ -3,7 +3,7 @@ import { OrderTrip, Command, DispatchOrder } from '../../types';
 import { useStore } from '../../store/dispatchStore';
 import { Modal } from '../common/Modal';
 import { Scale, Save, CheckCircle2, ArrowRight, Activity, RotateCcw } from 'lucide-react';
-import { formatWeight } from '../../utils/formatters';
+import { formatWeight, formatWeightKg } from '../../utils/formatters';
 import { soundFx } from '../../utils/audio';
 
 interface WeighingModalProps {
@@ -48,19 +48,19 @@ export const WeighingModal: React.FC<WeighingModalProps> = ({
   // Label configuration based on direction
   let scale1Label = 'Cân Lần 1';
   let scale2Label = 'Cân Lần 2';
-  let scale1Type = 'Tổng (Gross)';
-  let scale2Type = 'Bì (Tare)';
+  let scale1Type = 'Tổng';
+  let scale2Type = 'Bì';
 
   if (isInbound) {
     scale1Label = 'Cân Lần 1 (Xe đầy hàng vào trạm)';
-    scale1Type = 'Cân Tổng (Gross Weight)';
+    scale1Type = 'Cân Tổng';
     scale2Label = 'Cân Lần 2 (Xe không tải sau khi dỡ)';
-    scale2Type = 'Cân Bì (Tare Weight)';
+    scale2Type = 'Cân Bì';
   } else if (isOutbound) {
     scale1Label = 'Cân Lần 1 (Xe rỗng vào lấy hàng)';
-    scale1Type = 'Cân Bì (Tare Weight)';
+    scale1Type = 'Cân Bì';
     scale2Label = 'Cân Lần 2 (Xe đầy hàng sau khi bốc)';
-    scale2Type = 'Cân Tổng (Gross Weight)';
+    scale2Type = 'Cân Tổng';
   }
 
   // Pre-fill weight with current scale reading on open
@@ -69,10 +69,10 @@ export const WeighingModal: React.FC<WeighingModalProps> = ({
       if (scaleReading.currentWeight > 0) {
         setWeightValue(scaleReading.currentWeight);
       } else if (isWeighingStep1) {
-        // Suggested default
-        setWeightValue(isInbound ? 45.80 : 13.50);
+        // Suggested default (kg)
+        setWeightValue(isInbound ? 45800 : 13500);
       } else if (isWeighingStep2) {
-        setWeightValue(isInbound ? 14.20 : 46.20);
+        setWeightValue(isInbound ? 14200 : 46200);
       }
       setNotes(trip?.notes || '');
     }
@@ -174,7 +174,7 @@ export const WeighingModal: React.FC<WeighingModalProps> = ({
         <div>
           <div className="flex items-center justify-between mb-1">
             <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-              Khối Lượng Cân Hiện Tại (Tấn)
+              Khối Lượng Cân Hiện Tại (kg)
             </label>
             <button
               type="button"
@@ -182,20 +182,20 @@ export const WeighingModal: React.FC<WeighingModalProps> = ({
               className="text-xs font-bold text-amber-600 dark:text-amber-400 hover:underline flex items-center gap-1"
             >
               <Activity className="w-3.5 h-3.5 animate-spin" />
-              <span>Đọc từ Bàn Cân ({scaleReading.currentWeight.toFixed(2)} Tấn)</span>
+              <span>Đọc từ Bàn Cân ({formatWeightKg(scaleReading.currentWeight)})</span>
             </button>
           </div>
 
           <div className="flex items-center gap-2">
             <input
               type="number"
-              step="0.01"
-              min="0.1"
+              step="10"
+              min="1"
               value={weightValue}
               onChange={(e) => setWeightValue(parseFloat(e.target.value) || 0)}
               className="flex-1 px-4 py-3 text-2xl font-mono font-black rounded-lg border-2 border-amber-500 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white focus:outline-none focus:ring-4 focus:ring-amber-500/20"
             />
-            <span className="text-lg font-bold font-mono text-slate-500">TẤN</span>
+            <span className="text-lg font-bold font-mono text-slate-500">kg</span>
           </div>
         </div>
 

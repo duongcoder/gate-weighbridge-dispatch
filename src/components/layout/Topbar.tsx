@@ -114,7 +114,7 @@ export const Topbar: React.FC<TopbarProps> = ({
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 dark:bg-industrial-900/95 backdrop-blur border-b border-slate-200 dark:border-industrial-800 shadow-sm transition-colors">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6">
+      <div className="w-full max-w-none px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16 gap-3">
           {/* Station Title & Minimalist Status Dot */}
           <div className="flex items-center gap-3">
@@ -365,7 +365,7 @@ export const Topbar: React.FC<TopbarProps> = ({
           </nav>
 
           {/* Quick Search Bar */}
-          <div className="relative flex-1 sm:max-w-xs md:max-w-sm">
+          <div className="relative flex-1 sm:max-w-xs md:max-w-md xl:max-w-lg">
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"

@@ -3,7 +3,7 @@ import { OrderTrip, Command, DispatchOrder, VehicleCard } from '../../types';
 import { useStore } from '../../store/dispatchStore';
 import { Modal } from '../common/Modal';
 import { Printer, FileText, QrCode, CheckCircle2, ShieldCheck } from 'lucide-react';
-import { formatWeight, formatDateTime } from '../../utils/formatters';
+import { formatWeightKg, formatDateTime } from '../../utils/formatters';
 
 interface WeighingTicketModalProps {
   isOpen: boolean;
@@ -109,7 +109,7 @@ export const WeighingTicketModal: React.FC<WeighingTicketModalProps> = ({
                     Khu Cụm Công Nghiệp & Cảng Logistics Trung Tâm • Hotline: 1900 888 999
                   </p>
                   <p className="text-[10px] text-gray-500">
-                    Bàn Cân: METTLER TOLEDO 80 TẤN (Kiểm định số: KĐ-2026/088)
+                    Bàn Cân: METTLER TOLEDO 80.000 kg (Kiểm định số: KĐ-2026/088)
                   </p>
                 </div>
                 <div className="text-right">
@@ -178,51 +178,41 @@ export const WeighingTicketModal: React.FC<WeighingTicketModalProps> = ({
                     <th className="border border-black p-2">LẦN CÂN</th>
                     <th className="border border-black p-2">LOẠI TẢI TRỌNG</th>
                     <th className="border border-black p-2">THỜI GIAN CÂN</th>
-                    <th className="border border-black p-2">KHỐI LƯỢNG (TẤN)</th>
-                    <th className="border border-black p-2">QUY ĐỔI (KG)</th>
+                    <th className="border border-black p-2">KHỐI LƯỢNG (KG)</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr>
                     <td className="border border-black p-2 font-bold">CÂN LẦN 1</td>
                     <td className="border border-black p-2 font-semibold">
-                      {isInbound ? 'CÂN TỔNG (GROSS)' : 'CÂN BÌ (TARE)'}
+                      {isInbound ? 'CÂN TỔNG' : 'CÂN BÌ'}
                     </td>
                     <td className="border border-black p-2 font-mono">
                       {formatDateTime(trip.firstWeightTime)}
                     </td>
                     <td className="border border-black p-2 font-mono font-bold text-sm">
-                      {formatWeight(trip.firstWeight)}
-                    </td>
-                    <td className="border border-black p-2 font-mono">
-                      {formatWeight(trip.firstWeight, 'KG')}
+                      {formatWeightKg(trip.firstWeight)}
                     </td>
                   </tr>
                   <tr>
                     <td className="border border-black p-2 font-bold">CÂN LẦN 2</td>
                     <td className="border border-black p-2 font-semibold">
-                      {isInbound ? 'CÂN BÌ (TARE)' : 'CÂN TỔNG (GROSS)'}
+                      {isInbound ? 'CÂN BÌ' : 'CÂN TỔNG'}
                     </td>
                     <td className="border border-black p-2 font-mono">
                       {formatDateTime(trip.secondWeightTime)}
                     </td>
                     <td className="border border-black p-2 font-mono font-bold text-sm">
-                      {formatWeight(trip.secondWeight)}
-                    </td>
-                    <td className="border border-black p-2 font-mono">
-                      {formatWeight(trip.secondWeight, 'KG')}
+                      {formatWeightKg(trip.secondWeight)}
                     </td>
                   </tr>
                   {/* Highlighted Net Row */}
                   <tr className="bg-yellow-50 border-t-2 border-black">
                     <td colSpan={3} className="border border-black p-2.5 text-right font-black text-sm uppercase">
-                      KHỐI LƯỢNG HÀNG RÒNG (NET WEIGHT):
+                      KHỐI LƯỢNG HÀNG RÒNG:
                     </td>
                     <td className="border border-black p-2.5 font-mono font-black text-base text-red-700">
-                      {formatWeight(trip.netWeight)}
-                    </td>
-                    <td className="border border-black p-2.5 font-mono font-black text-sm text-red-700">
-                      {formatWeight(trip.netWeight, 'KG')}
+                      {formatWeightKg(trip.netWeight)}
                     </td>
                   </tr>
                 </tbody>
@@ -297,15 +287,15 @@ export const WeighingTicketModal: React.FC<WeighingTicketModalProps> = ({
               <div className="border-t border-b border-dashed border-black py-2 space-y-1 text-[11px]">
                 <div className="flex justify-between">
                   <span>Cân Lần 1:</span>
-                  <span className="font-bold">{formatWeight(trip.firstWeight)}</span>
+                  <span className="font-bold">{formatWeightKg(trip.firstWeight)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Cân Lần 2:</span>
-                  <span className="font-bold">{formatWeight(trip.secondWeight)}</span>
+                  <span className="font-bold">{formatWeightKg(trip.secondWeight)}</span>
                 </div>
                 <div className="flex justify-between text-xs font-black pt-1 border-t border-dotted border-black">
-                  <span>HÀNG RÒNG (NET):</span>
-                  <span>{formatWeight(trip.netWeight)}</span>
+                  <span>HÀNG RÒNG:</span>
+                  <span>{formatWeightKg(trip.netWeight)}</span>
                 </div>
               </div>
 

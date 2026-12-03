@@ -19,16 +19,13 @@ import {
   FileSpreadsheet, 
   Eye, 
   RefreshCw, 
-  Camera,
   ChevronLeft, 
   ChevronRight, 
-  CheckCircle2, 
-  X,
   FileText
 } from 'lucide-react';
-import { formatWeight } from '../../utils/formatters';
+import { formatWeightKg } from '../../utils/formatters';
 import { TripTimelineStep } from '../../types';
-import { WeighingImageModal } from './WeighingImageModal';
+import { ReportTicketDetailModal } from './ReportTicketDetailModal';
 import { TripTimelineStepper } from '../dispatch/TripTimelineStepper';
 import {
   WarehouseScanHistoryModal,
@@ -60,7 +57,7 @@ function buildReportFallbackSteps(item: WeighingReportItem): TripTimelineStep[] 
       status: statusOf(0),
       timestamp: item.ngayGioCan,
       locationOrReaderName: hasWeigh1 ? 'Bàn cân điện tử' : undefined,
-      valueText: hasWeigh1 ? `${item.khoiLuongGross.toFixed(2)} Tấn` : undefined,
+      valueText: hasWeigh1 ? formatWeightKg(item.khoiLuongGross) : undefined,
       ticketNo: item.soPhieu,
     },
     { stepCode: 'WAREHOUSE_IN', stepNumber: 2, label: 'Vào kho', status: statusOf(1), ticketNo: item.soPhieu },
@@ -73,7 +70,7 @@ function buildReportFallbackSteps(item: WeighingReportItem): TripTimelineStep[] 
       timestamp: hasWeigh2 ? item.ngayGioCan : undefined,
       locationOrReaderName: hasWeigh2 ? 'Bàn cân điện tử' : undefined,
       valueText: hasWeigh2
-        ? `${item.khoiLuongTare.toFixed(2)} T · Net ${item.khoiLuongNet.toFixed(2)} T`
+        ? `${formatWeightKg(item.khoiLuongTare)} · Hàng ${formatWeightKg(item.khoiLuongNet)}`
         : undefined,
       ticketNo: item.soPhieu,
     },
@@ -106,11 +103,12 @@ export const ReportsView: React.FC = () => {
     items: [],
   });
 
-  // Selected item for Detail Modal
+  // Selected item for Detail + Images Modal
   const [selectedTicket, setSelectedTicket] = useState<WeighingReportItem | null>(null);
 
-  // Selected item for Image Modal (xem ảnh chụp lượt cân)
-  const [imageTicket, setImageTicket] = useState<WeighingReportItem | null>(null);
+  const liveSelectedTicket = selectedTicket
+    ? summary.items.find((x) => x.soPhieu === selectedTicket.soPhieu) || selectedTicket
+    : null;
 
   // Selected item for Warehouse QR Scan History Modal
   const [warehouseLogsState, setWarehouseLogsState] = useState<{
@@ -213,9 +211,9 @@ export const ReportsView: React.FC = () => {
       'Bên Bán',
       'Hàng Hóa',
       'Loại Nghiệp Vụ',
-      'Tổng (Gross - Tấn)',
-      'Bì (Tare - Tấn)',
-      'Hàng (Net - Tấn)',
+      'Tổng (kg)',
+      'Bì (kg)',
+      'Hàng (kg)',
       'Người Cân',
       'Trạng Thái'
     ];
@@ -309,7 +307,7 @@ export const ReportsView: React.FC = () => {
           Khoảng thời gian: Từ ngày <b>{tuNgay}</b> đến ngày <b>{denNgay}</b> | Nghiệp vụ: <b>{nghiepVu}</b>
         </p>
         <p className="text-xs text-gray-500 mt-0.5">
-          Thời điểm in: {new Date().toLocaleString('vi-VN')} | Đơn vị tính: Tấn
+          Thời điểm in: {new Date().toLocaleString('vi-VN')} | Đơn vị tính: kg
         </p>
       </div>
 
@@ -417,7 +415,7 @@ export const ReportsView: React.FC = () => {
             </select>
           </div>
 
-          <div className="relative flex-1 sm:max-w-md">
+          <div className="relative flex-1 sm:max-w-xl">
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
@@ -469,11 +467,11 @@ export const ReportsView: React.FC = () => {
         <div className="bg-white dark:bg-industrial-900 border border-emerald-200 dark:border-emerald-900/50 rounded-xl p-3.5 shadow-sm flex items-center justify-between bg-gradient-to-br from-emerald-50/40 to-transparent dark:from-emerald-950/20">
           <div>
             <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-              Tổng Khối Lượng Net
+              Tổng Khối Lượng Hàng
             </span>
             <div className="text-2xl font-black font-mono text-emerald-600 dark:text-emerald-400 mt-1">
-              {summary.tongSanLuongNet.toLocaleString('vi-VN', { minimumFractionDigits: 2 })}{' '}
-              <span className="text-xs font-sans font-semibold">Tấn</span>
+              {formatWeightKg(summary.tongSanLuongNet, false)}{' '}
+              <span className="text-xs font-sans font-semibold">kg</span>
             </div>
             <div className="text-[10px] text-emerald-600/70 dark:text-emerald-400/60 mt-0.5">
               Hàng hóa thực xuất/nhập tịnh
@@ -491,8 +489,8 @@ export const ReportsView: React.FC = () => {
               Tổng Hàng Nhập
             </span>
             <div className="text-2xl font-black font-mono text-blue-600 dark:text-blue-400 mt-1">
-              {summary.tongNhapNet.toLocaleString('vi-VN', { minimumFractionDigits: 2 })}{' '}
-              <span className="text-xs font-sans font-semibold">Tấn</span>
+              {formatWeightKg(summary.tongNhapNet, false)}{' '}
+              <span className="text-xs font-sans font-semibold">kg</span>
             </div>
             <div className="text-[10px] text-blue-600/70 dark:text-blue-400/60 mt-0.5">
               Nguyên liệu vào trạm
@@ -510,8 +508,8 @@ export const ReportsView: React.FC = () => {
               Tổng Hàng Xuất
             </span>
             <div className="text-2xl font-black font-mono text-amber-600 dark:text-amber-400 mt-1">
-              {summary.tongXuatNet.toLocaleString('vi-VN', { minimumFractionDigits: 2 })}{' '}
-              <span className="text-xs font-sans font-semibold">Tấn</span>
+              {formatWeightKg(summary.tongXuatNet, false)}{' '}
+              <span className="text-xs font-sans font-semibold">kg</span>
             </div>
             <div className="text-[10px] text-amber-600/70 dark:text-amber-400/60 mt-0.5">
               Thành phẩm rời trạm
@@ -542,24 +540,24 @@ export const ReportsView: React.FC = () => {
           )}
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto w-full">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-slate-50 dark:bg-industrial-950 border-b border-slate-200 dark:border-industrial-800 text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">
-                <th className="py-2.5 px-3 text-center w-12">STT</th>
-                <th className="py-2.5 px-3">Số Phiếu</th>
-                <th className="py-2.5 px-3">Ngày Giờ</th>
-                <th className="py-2.5 px-3">Biển Số Xe</th>
-                <th className="py-2.5 px-3">Bên Mua</th>
-                <th className="py-2.5 px-3">Bên Bán</th>
-                <th className="py-2.5 px-3">Hàng Hóa</th>
-                <th className="py-2.5 px-3 text-center">Nghiệp Vụ</th>
-                <th className="py-2.5 px-3 text-right">Tổng (Gross)</th>
-                <th className="py-2.5 px-3 text-right">Bì (Tare)</th>
-                <th className="py-2.5 px-3 text-right text-emerald-600 dark:text-emerald-400">Hàng (Net)</th>
-                <th className="py-2.5 px-3">Cân Viên</th>
-                <th className="py-2.5 px-3 text-center print:hidden">Thao Tác</th>
-                <th className="py-2.5 px-3 text-center w-[180px] min-w-[175px] print:hidden">Tiến Trình</th>
+                <th className="py-2.5 px-3 text-center w-12 whitespace-nowrap">STT</th>
+                <th className="py-2.5 px-3 whitespace-nowrap">Số Phiếu</th>
+                <th className="py-2.5 px-3 whitespace-nowrap">Ngày Giờ</th>
+                <th className="py-2.5 px-3 whitespace-nowrap">Biển Số Xe</th>
+                <th className="py-2.5 px-3 whitespace-nowrap">Bên Mua</th>
+                <th className="py-2.5 px-3 whitespace-nowrap">Bên Bán</th>
+                <th className="py-2.5 px-3 whitespace-nowrap">Hàng Hóa</th>
+                <th className="py-2.5 px-3 text-center whitespace-nowrap">Nghiệp Vụ</th>
+                <th className="py-2.5 px-3 text-right whitespace-nowrap">Tổng</th>
+                <th className="py-2.5 px-3 text-right whitespace-nowrap">Bì</th>
+                <th className="py-2.5 px-3 text-right text-emerald-600 dark:text-emerald-400 whitespace-nowrap">Hàng</th>
+                <th className="py-2.5 px-3 whitespace-nowrap">Cân Viên</th>
+                <th className="py-2.5 px-3 text-center w-20 whitespace-nowrap print:hidden">Thao Tác</th>
+                <th className="py-2.5 px-3 text-center w-[180px] min-w-[175px] whitespace-nowrap print:hidden">Tiến Trình</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-industrial-800/80">
@@ -576,72 +574,59 @@ export const ReportsView: React.FC = () => {
                     key={it.soPhieu}
                     className="hover:bg-slate-50/80 dark:hover:bg-industrial-800/50 transition-colors"
                   >
-                    <td className="py-2.5 px-3 text-center font-mono text-slate-400">
+                    <td className="py-2.5 px-3 align-middle text-center font-mono text-slate-400 whitespace-nowrap">
                       {idx + 1 + (pageIndex - 1) * pageSize}
                     </td>
-                    <td className="py-2.5 px-3 font-mono font-bold text-amber-600 dark:text-amber-400">
+                    <td className="py-2.5 px-3 align-middle font-mono font-bold text-amber-600 dark:text-amber-400 whitespace-nowrap">
                       {it.soPhieu}
                     </td>
-                    <td className="py-2.5 px-3 text-slate-600 dark:text-slate-300 font-mono text-[11px] whitespace-nowrap">
+                    <td className="py-2.5 px-3 align-middle text-slate-600 dark:text-slate-300 font-mono text-[11px] whitespace-nowrap">
                       {new Date(it.ngayGioCan).toLocaleDateString('vi-VN')} {new Date(it.ngayGioCan).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
                     </td>
-                    <td className="py-2.5 px-3">
-                      <span className="font-mono font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-industrial-800 border border-slate-200 dark:border-industrial-700 text-industrial-900 dark:text-white">
+                    <td className="py-2.5 px-3 align-middle whitespace-nowrap">
+                      <span className="inline-block whitespace-nowrap font-mono font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-industrial-800 border border-slate-200 dark:border-industrial-700 text-industrial-900 dark:text-white">
                         {it.bienSoXe}
                       </span>
                     </td>
-                    <td className="py-2.5 px-3 font-medium text-industrial-900 dark:text-white max-w-xs truncate" title={it.buyer || ''}>
+                    <td className="py-2.5 px-3 align-middle font-medium text-industrial-900 dark:text-white min-w-[150px] max-w-[260px] xl:max-w-[360px] truncate" title={it.buyer || ''}>
                       {it.buyer || '---'}
                     </td>
-                    <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400 max-w-xs truncate" title={it.seller || ''}>
+                    <td className="py-2.5 px-3 align-middle text-slate-600 dark:text-slate-400 min-w-[140px] max-w-[240px] xl:max-w-[320px] truncate" title={it.seller || ''}>
                       {it.seller || '---'}
                     </td>
-                    <td className="py-2.5 px-3 text-slate-700 dark:text-slate-300 max-w-xs truncate" title={it.hangHoa}>
+                    <td className="py-2.5 px-3 align-middle text-slate-700 dark:text-slate-300 min-w-[140px] max-w-[240px] xl:max-w-[320px] truncate" title={it.hangHoa}>
                       {it.hangHoa}
                     </td>
-                    <td className="py-2.5 px-3 text-center">
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${getOperationBadge(it.nghiepVu)}`}>
+                    <td className="py-2.5 px-3 align-middle text-center whitespace-nowrap">
+                      <span className={`inline-block whitespace-nowrap text-[10px] font-bold px-2 py-0.5 rounded-full border ${getOperationBadge(it.nghiepVu)}`}>
                         {it.nghiepVu}
                       </span>
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono text-slate-600 dark:text-slate-400">
-                      {it.khoiLuongGross.toFixed(2)}
+                    <td className="py-2.5 px-3 align-middle text-right font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                      {formatWeightKg(it.khoiLuongGross, false)}
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono text-slate-600 dark:text-slate-400">
-                      {it.khoiLuongTare.toFixed(2)}
+                    <td className="py-2.5 px-3 align-middle text-right font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                      {formatWeightKg(it.khoiLuongTare, false)}
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono font-black text-emerald-600 dark:text-emerald-400">
-                      {it.khoiLuongNet.toFixed(2)} T
+                    <td className="py-2.5 px-3 align-middle text-right font-mono font-black text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                      {formatWeightKg(it.khoiLuongNet)}
                     </td>
-                    <td className="py-2.5 px-3 align-middle text-slate-500 dark:text-slate-400 text-[11px] truncate" title={it.nguoiCan}>
+                    <td className="py-2.5 px-3 align-middle text-slate-500 dark:text-slate-400 text-[11px] whitespace-nowrap" title={it.nguoiCan}>
                       {it.nguoiCan}
                     </td>
-                    <td className="py-2.5 px-3 align-middle text-center print:hidden">
-                      <div className="flex items-center justify-center gap-1">
+                    <td className="py-2.5 px-3 align-middle text-center w-20 whitespace-nowrap print:hidden">
+                      <div className="flex items-center justify-center">
                         <button
                           type="button"
                           onClick={() => setSelectedTicket(it)}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-slate-100 dark:hover:bg-industrial-800 transition"
-                          title="Xem chi tiết phiếu cân"
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-amber-50 dark:hover:bg-industrial-800 transition"
+                          title="Xem chi tiết & hình ảnh phiếu cân"
                         >
                           <Eye className="w-4 h-4" />
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => setImageTicket(it)}
-                          disabled={!it.hasImage}
-                          className={
-                            it.hasImage
-                              ? 'p-1.5 rounded-lg text-indigo-500 hover:text-indigo-700 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition'
-                              : 'p-1.5 rounded-lg text-slate-300 dark:text-industrial-700 cursor-not-allowed'
-                          }
-                          title={it.hasImage ? 'Xem ảnh chụp lượt cân' : 'Phiếu cân không có ảnh'}
-                        >
-                          <Camera className="w-4 h-4" />
-                        </button>
                       </div>
                     </td>
-                    <td className="py-2 px-2.5 align-middle w-[180px] min-w-[175px] text-center print:hidden">
+                    <td className="py-2 px-2.5 align-middle w-[180px] min-w-[175px] text-center whitespace-nowrap print:hidden">
                       <TripTimelineStepper
                         steps={it.steps && it.steps.length === 4 ? it.steps : buildReportFallbackSteps(it)}
                         warehouseScanLogs={it.warehouseScanLogs}
@@ -729,134 +714,16 @@ export const ReportsView: React.FC = () => {
       </div>
 
       {/* =========================================================================
-          4. TICKET DETAIL MODAL
+          4. TICKET DETAIL & WEIGHING IMAGES MODAL (Gộp chi tiết + hình ảnh)
           ========================================================================= */}
-      {selectedTicket && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-white dark:bg-industrial-900 border border-slate-200 dark:border-industrial-700 rounded-xl shadow-2xl max-w-lg w-full overflow-hidden">
-            {/* Header */}
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 dark:border-industrial-800 bg-slate-50 dark:bg-industrial-950">
-              <div className="flex items-center gap-2">
-                <FileText className="w-5 h-5 text-amber-500" />
-                <span className="font-bold text-base text-industrial-900 dark:text-white">
-                  Chi Tiết Phiếu Cân #{selectedTicket.soPhieu}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedTicket(null)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Body */}
-            <div className="p-5 space-y-4">
-              <div className="p-3 bg-slate-50 dark:bg-industrial-950 rounded-lg border border-slate-200 dark:border-industrial-800 grid grid-cols-2 gap-3 text-xs">
-                <div>
-                  <span className="text-slate-400">Thời gian cân:</span>
-                  <p className="font-mono font-bold text-industrial-900 dark:text-white mt-0.5">
-                    {new Date(selectedTicket.ngayGioCan).toLocaleString('vi-VN')}
-                  </p>
-                </div>
-                <div>
-                  <span className="text-slate-400">Biển số xe:</span>
-                  <p className="font-mono font-black text-amber-600 dark:text-amber-400 text-sm mt-0.5">
-                    {selectedTicket.bienSoXe}
-                  </p>
-                </div>
-                <div>
-                  <span className="text-slate-400">Lái xe:</span>
-                  <p className="font-medium text-industrial-900 dark:text-white mt-0.5">
-                    {selectedTicket.laiXe}
-                  </p>
-                </div>
-                <div>
-                  <span className="text-slate-400">Loại nghiệp vụ:</span>
-                  <p className="font-bold text-blue-600 dark:text-blue-400 mt-0.5">
-                    {selectedTicket.nghiepVu}
-                  </p>
-                </div>
-              </div>
-
-              <div className="space-y-1 text-xs">
-                <span className="text-slate-400">Bên mua:</span>
-                <p className="font-bold text-industrial-900 dark:text-white text-sm">
-                  {selectedTicket.buyer || selectedTicket.khachHang || '---'}
-                </p>
-              </div>
-
-              <div className="space-y-1 text-xs">
-                <span className="text-slate-400">Bên bán:</span>
-                <p className="font-medium text-slate-700 dark:text-slate-300 text-sm">
-                  {selectedTicket.seller || '---'}
-                </p>
-              </div>
-
-              <div className="space-y-1 text-xs">
-                <span className="text-slate-400">Hàng hóa vận chuyển:</span>
-                <p className="font-bold text-industrial-900 dark:text-white text-sm">
-                  {selectedTicket.hangHoa}
-                </p>
-              </div>
-
-              {/* Weight Details */}
-              <div className="grid grid-cols-3 gap-2 p-3 bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/60 rounded-xl text-center">
-                <div>
-                  <span className="text-[10px] text-slate-500 font-bold uppercase">Tổng (Gross)</span>
-                  <p className="font-mono font-bold text-base text-industrial-900 dark:text-white mt-1">
-                    {selectedTicket.khoiLuongGross.toFixed(2)} T
-                  </p>
-                </div>
-                <div>
-                  <span className="text-[10px] text-slate-500 font-bold uppercase">Bì (Tare)</span>
-                  <p className="font-mono font-bold text-base text-slate-600 dark:text-slate-300 mt-1">
-                    {selectedTicket.khoiLuongTare.toFixed(2)} T
-                  </p>
-                </div>
-                <div>
-                  <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-bold uppercase">Hàng (Net)</span>
-                  <p className="font-mono font-black text-lg text-emerald-600 dark:text-emerald-400 mt-0.5">
-                    {selectedTicket.khoiLuongNet.toFixed(2)} T
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between text-xs text-slate-400 pt-2 border-t border-slate-100 dark:border-industrial-800">
-                <span>Cân viên thực hiện: <b>{selectedTicket.nguoiCan}</b></span>
-                <span className="flex items-center gap-1 text-emerald-600 font-bold">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>{selectedTicket.trangThai}</span>
-                </span>
-              </div>
-            </div>
-
-            {/* Footer */}
-            <div className="px-5 py-3 bg-slate-50 dark:bg-industrial-950 border-t border-slate-200 dark:border-industrial-800 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setSelectedTicket(null)}
-                className="px-4 py-2 text-xs font-bold text-white bg-amber-600 hover:bg-amber-500 rounded-lg transition"
-              >
-                Đóng
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* =========================================================================
-          5. WEIGHING IMAGE MODAL (Xem ảnh chụp lượt cân)
-          ========================================================================= */}
-      <WeighingImageModal
-        isOpen={!!imageTicket}
-        onClose={() => setImageTicket(null)}
-        ticket={imageTicket}
+      <ReportTicketDetailModal
+        key={liveSelectedTicket?.soPhieu ?? 'closed'}
+        ticket={liveSelectedTicket}
+        onClose={() => setSelectedTicket(null)}
       />
 
       {/* =========================================================================
-          6. WAREHOUSE QR SCAN HISTORY MODAL (Lịch sử quét QR vào/ra kho)
+          5. WAREHOUSE QR SCAN HISTORY MODAL (Lịch sử quét QR vào/ra kho)
           ========================================================================= */}
       <WarehouseScanHistoryModal
         isOpen={!!warehouseLogsState}
