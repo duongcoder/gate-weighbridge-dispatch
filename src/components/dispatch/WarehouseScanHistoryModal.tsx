@@ -205,13 +205,10 @@ export const WarehouseScanHistoryModal: React.FC<WarehouseScanHistoryModalProps>
 
         {/* Bảng danh sách các lần quét QR vào/ra kho */}
         {logs.length === 0 ? (
-          <div className="py-12 px-4 text-center rounded-xl border border-dashed border-slate-300 dark:border-industrial-700 bg-slate-50/50 dark:bg-industrial-950/40">
-            <QrCode className="w-10 h-10 mx-auto text-slate-300 dark:text-industrial-700 mb-2" />
+          <div className="flex flex-col items-center justify-center py-10 px-4 text-center rounded-xl border border-dashed border-slate-300 dark:border-industrial-700 bg-slate-50/50 dark:bg-industrial-950/40">
+            <QrCode className="w-10 h-10 text-slate-300 dark:text-industrial-700 mb-2.5" />
             <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
               Chưa ghi nhận lượt quét QR vào/ra kho cho chuyến xe này
-            </p>
-            <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
-              Dữ liệu sẽ tự động cập nhật khi xe quẹt QR tại đầu đọc kho trong bảng dbo.InOut.
             </p>
           </div>
         ) : (
