@@ -49,7 +49,7 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={
+        title={
           <div className="flex items-center gap-2">
             <Truck className="w-5 h-5 text-amber-500" />
             <span>Chi Tiết Chuyến Xe: {trip.plateNumber}</span>

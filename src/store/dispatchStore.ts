@@ -784,8 +784,22 @@ class DispatchStoreManager {
     if (nextStep === 'COMPLETED') {
       updatedTrip.completedTime = nowIso;
 
+      const otherActiveVehicleIds = new Set(
+        this.trips
+          .filter(
+            (t) =>
+              t.id !== tripId &&
+              Boolean(order?.id) &&
+              t.orderId !== order?.id &&
+              t.step !== 'COMPLETED' &&
+              t.isHistoricalRound !== true
+          )
+          .map((t) => String(t.vehicleId ?? '').trim())
+          .filter(Boolean)
+      );
+
       this.vehicles = this.vehicles.map((v) => {
-        if (v.id === updatedTrip.vehicleId) {
+        if (v.id === updatedTrip.vehicleId && !otherActiveVehicleIds.has(String(v.id))) {
           return {
             ...v,
             status: 'Rảnh (Idle)',
@@ -796,14 +810,25 @@ class DispatchStoreManager {
         return v;
       });
 
-      if (updatedTrip.netWeight && primaryCommand) {
-        let reachedCommandId: string | null = null;
+      let reachedCommandId: string | null = null;
+      const hasMidWeighingOtherTrip = Boolean(order?.id) && this.trips.some(
+        (t) =>
+          t.id !== tripId &&
+          t.orderId === order!.id &&
+          t.step !== 'COMPLETED' &&
+          t.isHistoricalRound !== true &&
+          t.firstWeight !== undefined &&
+          t.firstWeight > 0 &&
+          t.secondWeight === undefined &&
+          t.netWeight === undefined
+      );
 
+      if (updatedTrip.netWeight && primaryCommand) {
         this.commands = this.commands.map((cmd) => {
           if (cmd.id === primaryCommand.id) {
             const newCompleted = Number(((cmd.completedWeight || 0) + (updatedTrip.netWeight || 0)).toFixed(2));
-            // Đạt chỉ tiêu khối lượng (chỉ tiêu > 0) → tự động chuyển "Hoàn thành"
-            const isReached = cmd.targetWeight > 0 && newCompleted >= cmd.targetWeight;
+            // Đạt chỉ tiêu khối lượng (chỉ tiêu > 0, đơn vị kg) & không còn xe kẹt giữa 2 lần cân → tự động Hoàn thành
+            const isReached = cmd.targetWeight > 0 && newCompleted >= cmd.targetWeight && !hasMidWeighingOtherTrip;
             const newStatus = isReached ? 'Hoàn thành' : cmd.status;
 
             if (isReached && cmd.status !== 'Hoàn thành') {
@@ -818,40 +843,50 @@ class DispatchStoreManager {
           }
           return cmd;
         });
-
-        // ĐỒNG BỘ 2 CHIỀU (chiều Web ➔ DB): chốt cân đạt chỉ tiêu → dbo.command.Status = 2 + Unit = 1
-        // để tab Quản Lý Lệnh chuyển badge xanh ngay, không cần F5.
-        if (reachedCommandId) {
-          commandApi
-            .updateCommandStatus(reachedCommandId, 'Hoàn thành')
-            .catch((err) => console.warn('Lỗi đồng bộ hoàn thành lệnh theo khối lượng:', err));
-        }
       }
 
-      // PERSIST: giải phóng xe trên Backend để polling ngầm (2s) không ghi đè trạng thái về "Trong trạm".
-      // Hỗ trợ XE VÃNG LAI: gửi kèm biển số làm dự phòng khi CardId là ID tạm / không khớp dbo.Card.
-      const releasedCardNum = Number(updatedTrip.vehicleId);
-      const cardIdToSend = isNaN(releasedCardNum) ? 0 : releasedCardNum;
-      const releasedPlate =
-        updatedTrip.plateNumber || this.vehicles.find((v) => v.id === updatedTrip.vehicleId)?.plateNumber;
-      if (cardIdToSend > 0 || releasedPlate) {
-        orderApi.completeVehicle(cardIdToSend, releasedPlate).catch((err) =>
-          console.warn('Lỗi gọi API completeVehicle (giải phóng xe):', err)
+      if (reachedCommandId && order) {
+        this.orders = this.orders.map((o) =>
+          o.id === order.id ? { ...o, status: 'COMPLETED', completedAt: nowIso } : o
         );
+
+        const numCmd = Number(reachedCommandId);
+        const activeOrderCards = this.trips
+          .filter(
+            (t) =>
+              t.orderId === order.id &&
+              t.step !== 'COMPLETED' &&
+              t.isHistoricalRound !== true
+          )
+          .map((t) => Number(t.vehicleId))
+          .filter((n) => Number.isInteger(n) && n > 0);
+
+        if (Number.isInteger(numCmd) && numCmd > 0) {
+          orderApi
+            .completeOrder({
+              commandIds: [numCmd],
+              cardIds: activeOrderCards,
+              releaseVehicles: true,
+            })
+            .then(() => this.fetchInitialData({ preserveProgress: true }))
+            .catch((err) => console.warn('Lỗi đồng bộ tự động hoàn thành lệnh theo khối lượng:', err));
+        }
+      } else if (!otherActiveVehicleIds.has(String(updatedTrip.vehicleId))) {
+        // Giải phóng duy nhất xe vừa hoàn tất chuyến nếu xe không chạy ở lệnh khác
+        const releasedCardNum = Number(updatedTrip.vehicleId);
+        const cardIdToSend = isNaN(releasedCardNum) ? 0 : releasedCardNum;
+        const releasedPlate =
+          updatedTrip.plateNumber || this.vehicles.find((v) => v.id === updatedTrip.vehicleId)?.plateNumber;
+        if (cardIdToSend > 0 || releasedPlate) {
+          orderApi
+            .completeVehicle(cardIdToSend, releasedPlate)
+            .then(() => this.fetchInitialData({ preserveProgress: true }))
+            .catch((err) => console.warn('Lỗi gọi API completeVehicle (giải phóng xe):', err));
+        }
       }
     }
 
     this.trips = this.trips.map((t) => (t.id === tripId ? updatedTrip : t));
-
-    if (order) {
-      const allOrderTrips = this.trips.filter((t) => t.orderId === order.id);
-      const allDone = allOrderTrips.every((t) => t.step === 'COMPLETED');
-      if (allDone) {
-        this.orders = this.orders.map((o) =>
-          o.id === order.id ? { ...o, status: 'COMPLETED', completedAt: nowIso } : o
-        );
-      }
-    }
 
     saveStorage(STORAGE_KEYS.TRIPS, this.trips);
     saveStorage(STORAGE_KEYS.ORDERS, this.orders);
