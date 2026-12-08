@@ -164,19 +164,27 @@ export const DispatchKanban: React.FC<DispatchKanbanProps> = ({
   }, [orders, statusFilter, searchQuery, commands, trips]);
 
   // Tổng số xe THỰC TẾ đang hiển thị trong chế độ "Gộp Theo Lệnh"
-  // (= tổng số xe ở tiêu đề các nhóm lệnh, khớp với bộ lọc thông minh theo trạng thái xe)
-  const visibleTripsCount = useMemo(
-    () =>
-      filteredOrders.reduce((sum, order) => {
-        const groupTrips = trips.filter((t) => t.orderId === order.id);
-        // Đang chạy: đếm xe đang vận hành • Lịch sử: đếm các LƯỢT thuộc lịch sử hoàn thành
-        const shown = statusFilter === 'ACTIVE'
-          ? groupTrips.filter(isTripRunning)
-          : historyTripsOf(trips, order.id, order.status === 'COMPLETED');
-        return sum + shown.length;
-      }, 0),
-    [filteredOrders, trips, statusFilter]
-  );
+  // • Đang chạy  → đếm số XE DUY NHẤT (unique vehicleId) qua các lệnh Đang chạy
+  // • Hoàn thành → đếm các LƯỢT thuộc lịch sử hoàn thành
+  const visibleTripsCount = useMemo(() => {
+    if (statusFilter === 'ACTIVE') {
+      const uniqueVehicleKeys = new Set<string>();
+      for (const order of filteredOrders) {
+        for (const t of trips) {
+          if (t.orderId === order.id && isTripRunning(t)) {
+            const key = String(t.vehicleId ?? '').trim() || String(t.plateNumber ?? '').trim();
+            if (key) uniqueVehicleKeys.add(key);
+          }
+        }
+      }
+      return uniqueVehicleKeys.size;
+    }
+
+    return filteredOrders.reduce(
+      (sum, order) => sum + historyTripsOf(trips, order.id, order.status === 'COMPLETED').length,
+      0
+    );
+  }, [filteredOrders, trips, statusFilter]);
 
   return (
     <div className="space-y-4">

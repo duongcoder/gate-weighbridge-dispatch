@@ -72,18 +72,27 @@ export const DispatchWizard: React.FC<DispatchWizardProps> = ({
     );
   });
 
-  const availableVehicles = vehicles.filter((v) => {
-    // Show idle vehicles, or the currently preselected vehicle
-    const isAvailable = v.status === 'Rảnh (Idle)' || v.id === preselectedVehicleId;
-    if (!vehSearch.trim()) return isAvailable;
-    const q = vehSearch.toLowerCase();
-    return (
-      isAvailable &&
-      (v.plateNumber.toLowerCase().includes(q) ||
+  const availableVehicles = vehicles
+    .filter((v) => {
+      // Cho phép chọn cả xe Rảnh và xe Đang trong trạm (1 xe phục vụ nhiều lệnh N-1 / N-N)
+      const isSelectable =
+        v.status === 'Rảnh (Idle)' ||
+        v.status === 'Đang trong trạm (In-Station)' ||
+        v.id === preselectedVehicleId;
+      if (!isSelectable) return false;
+      if (!vehSearch.trim()) return true;
+      const q = vehSearch.toLowerCase();
+      return (
+        v.plateNumber.toLowerCase().includes(q) ||
         v.cardNo.toLowerCase().includes(q) ||
-        v.driverName.toLowerCase().includes(q))
-    );
-  });
+        v.driverName.toLowerCase().includes(q)
+      );
+    })
+    .sort((a, b) => {
+      const aIdle = a.status === 'Rảnh (Idle)' ? 0 : 1;
+      const bIdle = b.status === 'Rảnh (Idle)' ? 0 : 1;
+      return aIdle - bIdle;
+    });
 
   const handleFinish = () => {
     if (isSubmitting) return;
@@ -306,6 +315,11 @@ export const DispatchWizard: React.FC<DispatchWizardProps> = ({
                             <span className="font-mono font-black text-sm text-industrial-900 dark:text-white bg-slate-100 dark:bg-industrial-800 px-2 py-0.5 rounded">
                               {veh.plateNumber}
                             </span>
+                            {veh.status !== 'Rảnh (Idle)' && (
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                                Đang chạy lệnh khác
+                              </span>
+                            )}
                           </div>
                           <div className="text-xs text-slate-600 dark:text-slate-400 mt-1">
                             Lái xe: <span className="font-medium text-slate-800 dark:text-slate-200">{veh.driverName}</span> ({veh.driverPhone || '---'})

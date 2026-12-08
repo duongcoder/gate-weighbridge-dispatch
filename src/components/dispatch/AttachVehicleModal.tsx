@@ -15,7 +15,7 @@ export const AttachVehicleModal: React.FC<AttachVehicleModalProps> = ({
   onClose,
   orderId,
 }) => {
-  const { orders, vehicles, attachVehicleToOrder } = useStore();
+  const { orders, trips, vehicles, attachVehicleToOrder } = useStore();
   const [selectedVehicleId, setSelectedVehicleId] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -27,7 +27,30 @@ export const AttachVehicleModal: React.FC<AttachVehicleModalProps> = ({
   }, [isOpen, orderId]);
 
   const order = orderId ? orders.find((o) => o.id === orderId) : undefined;
-  const availableVehicles = vehicles.filter((v) => v.status === 'Rảnh (Idle)');
+  const activeVehIdsInOrder = new Set(
+    order
+      ? trips
+          .filter(
+            (t) =>
+              t.orderId === order.id &&
+              t.step !== 'COMPLETED' &&
+              t.isHistoricalRound !== true
+          )
+          .map((t) => String(t.vehicleId))
+      : []
+  );
+
+  const availableVehicles = vehicles
+    .filter(
+      (v) =>
+        !activeVehIdsInOrder.has(String(v.id)) &&
+        (v.status === 'Rảnh (Idle)' || v.status === 'Đang trong trạm (In-Station)')
+    )
+    .sort((a, b) => {
+      const aIdle = a.status === 'Rảnh (Idle)' ? 0 : 1;
+      const bIdle = b.status === 'Rảnh (Idle)' ? 0 : 1;
+      return aIdle - bIdle;
+    });
 
   if (!order) return null;
 
@@ -79,9 +102,16 @@ export const AttachVehicleModal: React.FC<AttachVehicleModalProps> = ({
                   }`}
                 >
                   <div>
-                    <span className="font-mono font-black text-sm text-industrial-900 dark:text-white">
-                      {veh.plateNumber}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono font-black text-sm text-industrial-900 dark:text-white">
+                        {veh.plateNumber}
+                      </span>
+                      {veh.status !== 'Rảnh (Idle)' && (
+                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                          Đang chạy lệnh khác
+                        </span>
+                      )}
+                    </div>
                     <div className="text-xs text-slate-500">
                       Lái xe: {veh.driverName} ({veh.driverPhone || '---'})
                     </div>

@@ -50,7 +50,15 @@ export const DispatchOrderListView: React.FC<DispatchOrderListViewProps> = ({
     if (!order.id) return [];
     const allOrderTrips = trips.filter((t) => Boolean(t.orderId) && t.orderId === order.id);
     if (statusFilter === 'ACTIVE') {
-      return allOrderTrips.filter((t) => t.step !== 'COMPLETED' && t.isHistoricalRound !== true);
+      const activeTrips = allOrderTrips.filter((t) => t.step !== 'COMPLETED' && t.isHistoricalRound !== true);
+      const seenVehicles = new Set<string>();
+      return activeTrips.filter((t) => {
+        const key = String(t.vehicleId ?? '').trim() || String(t.plateNumber ?? '').trim();
+        if (!key) return true;
+        if (seenVehicles.has(key)) return false;
+        seenVehicles.add(key);
+        return true;
+      });
     }
     return order.status === 'COMPLETED'
       ? allOrderTrips
