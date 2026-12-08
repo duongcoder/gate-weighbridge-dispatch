@@ -21,8 +21,9 @@ import {
  * Kiểu `OrderStatusFilter` được khai báo chung tại `src/types/index.ts`.
  */
 
-/** Xe đang vận hành = chuyến chưa hoàn tất (tương ứng Card.Status = false / TRONG TRẠM) */
-const isTripRunning = (trip: OrderTrip): boolean => trip.step !== 'COMPLETED';
+/** Xe đang vận hành = chuyến chưa hoàn tất & không phải lượt lịch sử cũ */
+const isTripRunning = (trip: OrderTrip): boolean =>
+  trip.step !== 'COMPLETED' && trip.isHistoricalRound !== true;
 
 /**
  * Các LƯỢT thuộc LỊCH SỬ HOÀN THÀNH của một lệnh điều phối:
@@ -114,7 +115,8 @@ export const DispatchKanban: React.FC<DispatchKanbanProps> = ({
   // 2. Filter orders for VIEW 3 (LIST / Gộp Theo Lệnh)
   const filteredOrders = useMemo(() => {
     return orders.filter((order) => {
-      const groupTrips = trips.filter((t) => t.orderId === order.id);
+      if (!order.id) return false;
+      const groupTrips = trips.filter((t) => Boolean(t.orderId) && t.orderId === order.id);
 
       // LỌC THÔNG MINH (khớp đúng số xe hiển thị trong tiêu đề nhóm):
       //   - Đang chạy  → lệnh ACTIVE và còn ≥1 xe ĐANG vận hành

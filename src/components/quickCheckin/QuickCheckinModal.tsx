@@ -230,7 +230,8 @@ export const QuickCheckinModal: React.FC<QuickCheckinModalProps> = ({
               <label className="block text-xs text-slate-500 mb-1">Khối lượng bì mặc định (kg)</label>
               <input
                 type="number"
-                step="10"
+                step="any"
+                min="0"
                 value={tareWeight}
                 onChange={(e) => setTareWeight(parseFloat(e.target.value) || 0)}
                 className="w-full px-3 py-2 text-xs font-mono font-bold rounded-lg border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white"

@@ -7,8 +7,8 @@ import { SelectDropdown } from '../common/SelectDropdown';
 
 // Danh sách option cố định (giá trị value giữ nguyên khớp CommandType / CommandStatus)
 const TYPE_OPTIONS = [
-  { value: 'Nhập hàng', label: 'Nhập hàng (Inbound)' },
-  { value: 'Xuất hàng', label: 'Xuất hàng (Outbound)' },
+  { value: 'Nhập hàng', label: 'Nhập hàng' },
+  { value: 'Xuất hàng', label: 'Xuất hàng' },
   { value: 'Vận chuyển nội bộ', label: 'Vận chuyển nội bộ' },
   { value: 'Cân dịch vụ', label: 'Cân dịch vụ' },
 ];
@@ -92,8 +92,8 @@ export const CommandModal: React.FC<CommandModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!customer.trim() || !material.trim() || targetWeight <= 0) {
-      alert('Vui lòng nhập đầy đủ thông tin Bên mua, Hàng hóa và Khối lượng chỉ tiêu.');
+    if (!customer.trim() || !material.trim() || !targetWeight || targetWeight <= 0) {
+      alert('Vui lòng nhập đầy đủ thông tin Bên mua, Hàng hóa và Khối lượng kế hoạch lớn hơn 0.');
       return;
     }
 
@@ -218,8 +218,8 @@ export const CommandModal: React.FC<CommandModalProps> = ({
             </label>
             <input
               type="number"
-              step="100"
-              min="1"
+              step="any"
+              min="0"
               required
               value={targetWeight}
               onChange={(e) => setTargetWeight(parseFloat(e.target.value) || 0)}

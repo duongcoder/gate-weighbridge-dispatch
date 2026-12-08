@@ -248,7 +248,7 @@ export const WeighingTicketModal: React.FC<WeighingTicketModalProps> = ({
                   <p className="font-bold uppercase text-black">NGƯỜI CÂN HÀNG (KTV TRẠM CÂN)</p>
                   <p className="text-[10px] text-gray-500 italic">(Ký, ghi rõ họ tên và đóng dấu)</p>
                   <div className="h-16 flex items-end justify-center font-semibold text-gray-800">
-                    {trip.scaleOperator || 'Trần Văn Mạnh'}
+                    {trip.scaleOperator || ''}
                   </div>
                 </div>
               </div>
@@ -300,7 +300,7 @@ export const WeighingTicketModal: React.FC<WeighingTicketModalProps> = ({
               </div>
 
               <div className="text-[10px] space-y-1">
-                <div>Cân bởi: {trip.scaleOperator || 'Trần Văn Mạnh'}</div>
+                {trip.scaleOperator && <div>Cân bởi: {trip.scaleOperator}</div>}
                 <div>Giờ in: {formatDateTime(new Date().toISOString())}</div>
               </div>
 

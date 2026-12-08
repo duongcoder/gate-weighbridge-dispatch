@@ -28,7 +28,7 @@ export const WeighingModal: React.FC<WeighingModalProps> = ({
   } = useStore();
 
   const [weightValue, setWeightValue] = useState<number>(0);
-  const [operatorName, setOperatorName] = useState('Trần Văn Mạnh (KTV Bàn Cân 1)');
+  const [operatorName, setOperatorName] = useState('');
   const [notes, setNotes] = useState('');
   const [isServiceOnePass, setIsServiceOnePass] = useState(false);
 
@@ -189,8 +189,8 @@ export const WeighingModal: React.FC<WeighingModalProps> = ({
           <div className="flex items-center gap-2">
             <input
               type="number"
-              step="10"
-              min="1"
+              step="any"
+              min="0"
               value={weightValue}
               onChange={(e) => setWeightValue(parseFloat(e.target.value) || 0)}
               className="flex-1 px-4 py-3 text-2xl font-mono font-black rounded-lg border-2 border-amber-500 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white focus:outline-none focus:ring-4 focus:ring-amber-500/20"

@@ -91,10 +91,6 @@ export const TripCard: React.FC<TripCardProps> = ({
               </span>
             )}
           </div>
-
-          <span className="text-[10px] font-mono font-bold px-1.5 py-0.2 rounded bg-amber-100 dark:bg-amber-950/80 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-800 shrink-0">
-            {parentOrder?.relationType || '1-1'}
-          </span>
         </div>
 
         {/* 2. Middle: Material name & Driver */}

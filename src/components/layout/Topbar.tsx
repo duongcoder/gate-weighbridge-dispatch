@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useStore } from '../../store/dispatchStore';
+import { useStore, getActiveDispatchSummary } from '../../store/dispatchStore';
 import { useAuthStore } from '../../store/authStore';
 import { 
   Truck, 
@@ -45,6 +45,7 @@ export const Topbar: React.FC<TopbarProps> = ({
     resetAllData,
     commands,
     vehicles,
+    orders,
     trips
   } = useStore();
 
@@ -80,10 +81,8 @@ export const Topbar: React.FC<TopbarProps> = ({
     return () => clearInterval(timer);
   }, []);
 
-  // Số XE đang vận hành — đếm PHÂN BIỆT theo vehicleId (tránh đếm trùng khi 1 xe chạy nhiều lệnh N-N)
-  const activeTripsCount = new Set(
-    trips.filter((t) => t.step !== 'COMPLETED').map((t) => t.vehicleId)
-  ).size;
+  // Số XE đang vận hành — dùng chung logic với bảng Điều Phối Ghép Lệnh để 2 bộ đếm luôn khớp 100%
+  const { activeTripsCount } = getActiveDispatchSummary(orders, trips);
 
   // Admin status check (Admin / VaiTroId=1 / VaiTroId=2)
   const isAdmin = currentUser.VaiTroId === 'ROLE_ADMIN' || 

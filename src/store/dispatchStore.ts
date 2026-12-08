@@ -104,6 +104,34 @@ export function buildDefaultTimeline(trip?: Partial<OrderTrip>): TripTimelineSte
   ];
 }
 
+export function getActiveDispatchSummary(orders: DispatchOrder[], trips: OrderTrip[]) {
+  const activeOrders = orders.filter((order) => {
+    if (order.status !== 'ACTIVE' || !order.id) return false;
+    return trips.some(
+      (t) =>
+        t.orderId === order.id &&
+        t.step !== 'COMPLETED' &&
+        t.isHistoricalRound !== true
+    );
+  });
+
+  const activeOrderIds = new Set(activeOrders.map((o) => o.id));
+  const activeTrips = trips.filter(
+    (t) =>
+      Boolean(t.orderId) &&
+      activeOrderIds.has(t.orderId) &&
+      t.step !== 'COMPLETED' &&
+      t.isHistoricalRound !== true
+  );
+
+  return {
+    activeOrders,
+    activeTrips,
+    activeOrdersCount: activeOrders.length,
+    activeTripsCount: activeTrips.length,
+  };
+}
+
 class DispatchStoreManager {
   private commands: Command[] = loadStorage(STORAGE_KEYS.COMMANDS, INITIAL_COMMANDS);
   private vehicles: VehicleCard[] = loadStorage(STORAGE_KEYS.VEHICLES, INITIAL_VEHICLES);
@@ -222,12 +250,12 @@ class DispatchStoreManager {
         }),
       ]);
 
-      if (remoteCmds && remoteCmds.length > 0) {
+      if (remoteCmds !== null) {
         this.commands = remoteCmds;
         saveStorage(STORAGE_KEYS.COMMANDS, this.commands);
       }
 
-      if (remoteVehs && remoteVehs.length > 0) {
+      if (remoteVehs !== null) {
         this.vehicles = remoteVehs;
         saveStorage(STORAGE_KEYS.VEHICLES, this.vehicles);
       }
@@ -252,13 +280,22 @@ class DispatchStoreManager {
         const existingTripsById = new Map(this.trips.map((t) => [t.id, t]));
         const existingOrdersById = new Map(this.orders.map((o) => [o.id, o]));
 
-        // LỊCH SỬ THEO LƯỢT: Id dòng dbo.Order LỚN NHẤT của mỗi cặp (CommandId, CardId) = LƯỢT HIỆN TẠI;
-        // các dòng cũ hơn cùng cặp = LƯỢT LỊCH SỬ (đã kết thúc) ⇒ luôn hiển thị là đã hoàn thành.
+        // LỊCH SỬ THEO LƯỢT:
+        //   1. Id dòng dbo.Order LỚN NHẤT của mỗi cặp (CommandId, CardId) = lượt mới nhất của cặp.
+        //   2. Id dòng dbo.Order LỚN NHẤT của mỗi xe (CardId) trên toàn bảng dbo.Order = lệnh hiện hành của xe.
+        //   Nếu xe đã chuyển sang ghép lệnh mới (Order.Id lớn hơn) hoặc bản ghi cũ thuộc lệnh đã
+        //   Hoàn thành ⇒ bản ghi cũ LUÔN là LƯỢT LỊCH SỬ, không bao giờ tự kích hoạt lại.
         const latestRowIdByPair = new Map<string, number>();
+        const latestRowIdByCard = new Map<number, number>();
         for (const o of remoteOrders) {
           const pairKey = `${o.commandId}::${o.idCard}`;
           const prev = latestRowIdByPair.get(pairKey);
           if (prev === undefined || o.id > prev) latestRowIdByPair.set(pairKey, o.id);
+
+          if (o.idCard > 0) {
+            const prevCard = latestRowIdByCard.get(o.idCard);
+            if (prevCard === undefined || o.id > prevCard) latestRowIdByCard.set(o.idCard, o.id);
+          }
         }
 
         orderMap.forEach((group, cmdId) => {
@@ -303,9 +340,16 @@ class DispatchStoreManager {
             const tripId = `trip-${item.id}`;
             const existingTrip = options.preserveProgress ? existingTripsById.get(tripId) : undefined;
 
-            // LỊCH SỬ THEO LƯỢT: mỗi dòng dbo.Order = 1 LƯỢT ghép. Lượt có Id LỚN NHẤT của mỗi cặp
-            // (CardId, CommandId) là LƯỢT HIỆN TẠI; các dòng cũ hơn là LƯỢT LỊCH SỬ.
-            const isHistoricalRound = latestRowIdByPair.get(`${cmdId}::${item.idCard}`) !== item.id;
+            // LỊCH SỬ THEO LƯỢT: mỗi dòng dbo.Order = 1 LƯỢT ghép.
+            // Đánh dấu lịch sử khi: Backend báo isHistoricalRound, HOẶC có lượt mới hơn cùng cặp,
+            // HOẶC xe đã có dòng dbo.Order mới hơn ở lệnh khác, HOẶC lệnh đã Hoàn thành.
+            const isSupersededByNewerCardOrder =
+              item.idCard > 0 && latestRowIdByCard.get(item.idCard) !== item.id;
+            const isHistoricalRound =
+              item.isHistoricalRound === true ||
+              latestRowIdByPair.get(`${cmdId}::${item.idCard}`) !== item.id ||
+              isSupersededByNewerCardOrder ||
+              isCompleted;
 
             const baseTrip: OrderTrip = existingTrip ?? {
               id: tripId,
@@ -577,37 +621,49 @@ class DispatchStoreManager {
   // DISPATCH ORDERS & GHÉP LỆNH (Map dbo.Order)
   // -------------------------------------------------------------
   createDispatchOrder(commandIds: string[], vehicleIds: string[], notes?: string): { order: DispatchOrder; trips: OrderTrip[] } | null {
-    if (commandIds.length === 0 || vehicleIds.length === 0) return null;
+    const uniqueCommandIds = [...new Set(commandIds.map((id) => String(id).trim()).filter(Boolean))];
+    const uniqueVehicleIds = [...new Set(vehicleIds.map((id) => String(id).trim()).filter(Boolean))];
+    if (uniqueCommandIds.length === 0 || uniqueVehicleIds.length === 0) return null;
 
     let relationType: RelationType = '1-1';
-    if (commandIds.length === 1 && vehicleIds.length === 1) {
+    if (uniqueCommandIds.length === 1 && uniqueVehicleIds.length === 1) {
       relationType = '1-1';
-    } else if (commandIds.length === 1 && vehicleIds.length > 1) {
+    } else if (uniqueCommandIds.length === 1 && uniqueVehicleIds.length > 1) {
       relationType = '1-N';
-    } else if (commandIds.length > 1 && vehicleIds.length === 1) {
+    } else if (uniqueCommandIds.length > 1 && uniqueVehicleIds.length === 1) {
       relationType = 'N-1';
     } else {
       relationType = 'N-N';
     }
 
-    const orderId = `dsp-${Date.now()}`;
-    const orderCode = `DSP-${Math.floor(1000 + Math.random() * 9000)}`;
+    const firstCmd = this.commands.find((c) => c.id === uniqueCommandIds[0]);
+    const orderId =
+      uniqueCommandIds.length === 1 ? `dsp-cmd-${uniqueCommandIds[0]}` : `dsp-${Date.now()}`;
+    const orderCode =
+      uniqueCommandIds.length === 1
+        ? `DSP-${firstCmd?.code || uniqueCommandIds[0]}`
+        : `DSP-${Math.floor(1000 + Math.random() * 9000)}`;
+
+    const existingOrder = this.orders.find((o) => o.id === orderId);
+    const mergedVehicleIds = existingOrder
+      ? [...new Set([...existingOrder.vehicleIds, ...uniqueVehicleIds])]
+      : uniqueVehicleIds;
 
     const newOrder: DispatchOrder = {
       id: orderId,
       code: orderCode,
-      commandIds,
-      vehicleIds,
-      relationType,
+      commandIds: uniqueCommandIds,
+      vehicleIds: mergedVehicleIds,
+      relationType: mergedVehicleIds.length > 1 && uniqueCommandIds.length === 1 ? '1-N' : relationType,
       status: 'ACTIVE',
-      createdAt: new Date().toISOString(),
+      createdAt: existingOrder?.createdAt ?? new Date().toISOString(),
       notes,
     };
 
-    const newTrips: OrderTrip[] = vehicleIds.map((vId, idx) => {
+    const newTrips: OrderTrip[] = uniqueVehicleIds.map((vId, idx) => {
       const veh = this.vehicles.find((v) => v.id === vId);
       return {
-        id: `trip-${Date.now()}-${idx}`,
+        id: `trip-pending-${Date.now()}-${idx}`,
         orderId,
         vehicleId: vId,
         plateNumber: veh ? veh.plateNumber : 'UNKNOWN',
@@ -632,16 +688,27 @@ class DispatchStoreManager {
       return v;
     });
 
-    const cmdIdSet = new Set(commandIds);
+    const cmdIdSet = new Set(uniqueCommandIds);
     this.commands = this.commands.map((c) => {
-      if (cmdIdSet.has(c.id) && c.status === 'Không kích hoạt') {
+      if (cmdIdSet.has(c.id) && (c.status === 'Không kích hoạt' || c.status === 'Hoàn thành')) {
         return { ...c, status: 'Đang chạy' };
       }
       return c;
     });
 
-    this.orders = [newOrder, ...this.orders];
-    this.trips = [...newTrips, ...this.trips];
+    this.orders = existingOrder
+      ? this.orders.map((o) => (o.id === orderId ? newOrder : o))
+      : [newOrder, ...this.orders];
+    // Đánh dấu mọi chuyến cũ của chính các xe này ở lệnh khác là đã hoàn tất cục bộ trước khi API phản hồi
+    const dispatchedVehSet = new Set(uniqueVehicleIds);
+    this.trips = [
+      ...newTrips,
+      ...this.trips.map((t) =>
+        dispatchedVehSet.has(t.vehicleId) && t.orderId !== orderId && t.step !== 'COMPLETED'
+          ? { ...t, step: 'COMPLETED' as GateStep, isHistoricalRound: true }
+          : t
+      ),
+    ];
 
     saveStorage(STORAGE_KEYS.ORDERS, this.orders);
     saveStorage(STORAGE_KEYS.TRIPS, this.trips);
@@ -651,16 +718,15 @@ class DispatchStoreManager {
 
     // Đồng bộ vào dbo.Order qua API BatchDispatch
     try {
-      const numCmds = commandIds.map(Number).filter((n) => !isNaN(n));
-      const numVehs = vehicleIds.map(Number).filter((n) => !isNaN(n));
+      const numCmds = uniqueCommandIds.map(Number).filter((n) => !isNaN(n) && n > 0);
+      const numVehs = uniqueVehicleIds.map(Number).filter((n) => !isNaN(n) && n > 0);
       if (numCmds.length > 0 && numVehs.length > 0) {
         orderApi.batchDispatch({
           commandIds: numCmds,
           vehicleIds: numVehs,
           notes,
         })
-          // ĐỒNG BỘ 2 CHIỀU: sau khi ghi dbo.Order, nạp lại để tab Quản Lý Lệnh nhận ngay
-          // trạng thái "Đang chạy" (Status = 1, Unit = 1) do Backend đồng bộ.
+          // ĐỒNG BỘ 2 CHIỀU: sau khi ghi dbo.Order, nạp lại ngay dữ liệu sạch từ SQL Server
           .then(() => this.fetchInitialData({ preserveProgress: true }))
           .catch((err) => console.warn('Lỗi gọi API batchDispatch:', err));
       }
@@ -877,7 +943,14 @@ class DispatchStoreManager {
       return o;
     });
 
-    this.trips = [newTrip, ...this.trips];
+    this.trips = [
+      newTrip,
+      ...this.trips.map((t) =>
+        t.vehicleId === vehicleId && t.orderId !== orderId && t.step !== 'COMPLETED'
+          ? { ...t, step: 'COMPLETED' as GateStep, isHistoricalRound: true }
+          : t
+      ),
+    ];
 
     // ĐỒNG BỘ 2 CHIỀU: bổ sung xe vào lệnh → lệnh chuyển sang "Đang chạy"
     // (khớp dbo.command.Status = 1 do Backend đồng bộ).
@@ -910,30 +983,74 @@ class DispatchStoreManager {
   }
 
   completeOrder(orderId: string) {
-    const order = this.orders.find((o) => o.id === orderId);
-    if (!order) return;
+    if (!orderId || !String(orderId).trim()) {
+      console.warn('completeOrder: orderId rỗng hoặc không hợp lệ');
+      return;
+    }
+
+    const order = this.orders.find((o) => Boolean(o.id) && o.id === orderId);
+    if (!order) {
+      console.warn('completeOrder: không tìm thấy lệnh với id:', orderId);
+      return;
+    }
+
+    const cleanCmdIds = (order.commandIds || [])
+      .map((id) => String(id ?? '').trim())
+      .filter((id) => id.length > 0);
+    const numCmds = cleanCmdIds
+      .map(Number)
+      .filter((n) => Number.isInteger(n) && n > 0);
+    if (numCmds.length === 0) {
+      console.warn('completeOrder: commandIds không hợp lệ:', order.commandIds);
+      return;
+    }
 
     const nowIso = new Date().toISOString();
-    const orderTrips = this.trips.filter((t) => t.orderId === orderId);
-    const tripVehicleIds = new Set(orderTrips.map((t) => t.vehicleId));
+    // CHỈ lấy các chuyến ĐANG VẬN HÀNH của ĐÚNG lệnh này (tuyệt đối không lấy các lượt lịch sử cũ
+    // hoặc xe đã chuyển sang chạy lệnh khác).
+    const activeOrderTrips = this.trips.filter(
+      (t) => Boolean(t.orderId) && t.orderId === orderId && t.step !== 'COMPLETED' && t.isHistoricalRound !== true
+    );
+    const activeVehicleIds = new Set(
+      activeOrderTrips.map((t) => String(t.vehicleId ?? '').trim()).filter(Boolean)
+    );
+
+    // Kiểm tra thêm: xe nào đang đồng thời chạy ở lệnh khác thì không giải phóng trạng thái Rảnh cục bộ
+    const otherActiveVehicleIds = new Set(
+      this.trips
+        .filter(
+          (t) =>
+            Boolean(t.orderId) &&
+            t.orderId !== orderId &&
+            t.step !== 'COMPLETED' &&
+            t.isHistoricalRound !== true
+        )
+        .map((t) => String(t.vehicleId ?? '').trim())
+        .filter(Boolean)
+    );
 
     this.trips = this.trips.map((t) =>
-      t.orderId === orderId ? { ...t, step: 'COMPLETED', completedTime: nowIso } : t
+      t.orderId === orderId && t.step !== 'COMPLETED'
+        ? { ...t, step: 'COMPLETED', completedTime: nowIso }
+        : t
     );
 
     this.vehicles = this.vehicles.map((v) =>
-      tripVehicleIds.has(v.id) ? { ...v, status: 'Rảnh (Idle)', activeTripId: undefined } : v
+      activeVehicleIds.has(String(v.id)) && !otherActiveVehicleIds.has(String(v.id))
+        ? { ...v, status: 'Rảnh (Idle)', activeTripId: undefined }
+        : v
     );
 
     this.orders = this.orders.map((o) =>
       o.id === orderId ? { ...o, status: 'COMPLETED', completedAt: nowIso } : o
     );
 
-    // ĐỒNG BỘ 2 CHIỀU (chiều Web ➔ DB): TOÀN BỘ dbo.command thuộc lệnh điều phối → "Hoàn thành"
-    // ⇒ tab Quản Lý Lệnh chuyển badge xanh ngay lập tức (và dbo.command.Status = 2 trong CSDL).
-    const orderCmdIdSet = new Set(order.commandIds);
+    // ĐỒNG BỘ 2 CHIỀU (chiều Web ➔ DB): CHỈ cập nhật đúng các command thuộc lệnh vừa hoàn tất.
+    const orderCmdIdSet = new Set(cleanCmdIds);
     this.commands = this.commands.map((c) =>
-      orderCmdIdSet.has(c.id) ? { ...c, status: 'Hoàn thành' as CommandStatus } : c
+      Boolean(c.id) && orderCmdIdSet.has(String(c.id).trim())
+        ? { ...c, status: 'Hoàn thành' as CommandStatus }
+        : c
     );
 
     saveStorage(STORAGE_KEYS.TRIPS, this.trips);
@@ -942,32 +1059,28 @@ class DispatchStoreManager {
     saveStorage(STORAGE_KEYS.COMMANDS, this.commands);
     this.notify();
 
-    // PERSIST 1: dbo.command.Status = 2 + Unit = 1 và giải phóng xe theo lệnh điều phối
+    // PERSIST 1: dbo.command.Status = 2 và chỉ giải phóng xe thuộc lượt hiện hành của đúng lệnh này
     // (một transaction ở Backend: POST /api/orders/complete-order).
-    const numCmds = order.commandIds.map(Number).filter((n) => !isNaN(n));
-    const numCards = order.vehicleIds.map(Number).filter((n) => !isNaN(n));
-    const persistOrderSync =
-      numCmds.length > 0
-        ? orderApi
-            .completeOrder({ commandIds: numCmds, cardIds: numCards, releaseVehicles: true })
-            .catch((err) => {
-              console.warn('Lỗi gọi API completeOrder (đồng bộ dbo.command.Status = 2):', err);
-              return null;
-            })
-        : Promise.resolve(null);
+    const numCards = Array.from(activeVehicleIds)
+      .map(Number)
+      .filter((n) => Number.isInteger(n) && n > 0);
+    const persistOrderSync = orderApi
+      .completeOrder({ commandIds: numCmds, cardIds: numCards, releaseVehicles: true })
+      .catch((err) => {
+        console.warn('Lỗi gọi API completeOrder (đồng bộ dbo.command.Status = 2):', err);
+        return null;
+      });
 
-    // PERSIST 2: giải phóng tất cả xe của lệnh trên Backend (chống polling ngầm ghi đè trạng thái).
-    // Gửi kèm biển số để hỗ trợ cả XE VÃNG LAI (CardId có thể là ID tạm / không khớp dbo.Card).
-    tripVehicleIds.forEach((vId) => {
-      const cardNum = Number(vId);
-      const cardIdToSend = isNaN(cardNum) ? 0 : cardNum;
-      const plate =
-        this.vehicles.find((v) => v.id === vId)?.plateNumber ||
-        this.trips.find((t) => t.vehicleId === vId)?.plateNumber;
-      if (cardIdToSend > 0 || plate) {
-        orderApi.completeVehicle(cardIdToSend, plate).catch((err) =>
-          console.warn('Lỗi gọi API completeVehicle (completeOrder):', err)
-        );
+    // PERSIST 2: chỉ giải phóng dự phòng cho XE VÃNG LAI có ID tạm (không phải số CardId thực)
+    activeOrderTrips.forEach((t) => {
+      const cardNum = Number(t.vehicleId);
+      if (isNaN(cardNum) || cardNum <= 0) {
+        const plate = t.plateNumber || this.vehicles.find((v) => v.id === t.vehicleId)?.plateNumber;
+        if (plate) {
+          orderApi.completeVehicle(0, plate).catch((err) =>
+            console.warn('Lỗi gọi API completeVehicle (xe vãng lai):', err)
+          );
+        }
       }
     });
 

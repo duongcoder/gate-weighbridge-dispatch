@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useStore } from '../../store/dispatchStore';
 import { Modal } from '../common/Modal';
 import { Truck, Plus, Check } from 'lucide-react';
@@ -17,6 +17,14 @@ export const AttachVehicleModal: React.FC<AttachVehicleModalProps> = ({
 }) => {
   const { orders, vehicles, attachVehicleToOrder } = useStore();
   const [selectedVehicleId, setSelectedVehicleId] = useState<string>('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      setSelectedVehicleId('');
+      setIsSubmitting(false);
+    }
+  }, [isOpen, orderId]);
 
   const order = orderId ? orders.find((o) => o.id === orderId) : undefined;
   const availableVehicles = vehicles.filter((v) => v.status === 'Rảnh (Idle)');
@@ -24,10 +32,12 @@ export const AttachVehicleModal: React.FC<AttachVehicleModalProps> = ({
   if (!order) return null;
 
   const handleAttach = () => {
+    if (isSubmitting) return;
     if (!selectedVehicleId) {
       alert('Vui lòng chọn 1 xe.');
       return;
     }
+    setIsSubmitting(true);
     attachVehicleToOrder(order.id, selectedVehicleId);
     onClose();
   };
@@ -95,7 +105,7 @@ export const AttachVehicleModal: React.FC<AttachVehicleModalProps> = ({
           </button>
           <button
             type="button"
-            disabled={!selectedVehicleId}
+            disabled={!selectedVehicleId || isSubmitting}
             onClick={handleAttach}
             className="px-4 py-1.5 text-xs font-bold bg-amber-600 hover:bg-amber-500 text-white rounded shadow disabled:opacity-50"
           >

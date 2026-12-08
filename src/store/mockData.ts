@@ -201,7 +201,6 @@ export const INITIAL_TRIPS: OrderTrip[] = [
     secondWeight: 14520, // Tare weight after unloading
     secondWeightTime: '2026-09-21T09:22:00Z',
     netWeight: 34080, // Calculated cargo net
-    scaleOperator: 'Trần Văn Mạnh (Bàn cân 1)',
     lane: 'Làn Cân #1 (Vào/Ra)',
     notes: 'Xả sạch ximăng đáy bồn.',
   },
@@ -218,7 +217,6 @@ export const INITIAL_TRIPS: OrderTrip[] = [
     step: 'LOADING_UNLOADING',
     firstWeight: 42800, // Inbound Gross
     firstWeightTime: '2026-09-21T08:52:00Z',
-    scaleOperator: 'Trần Văn Mạnh (Bàn cân 1)',
     lane: 'Làn Cân #1',
     notes: 'Đang xúc dỡ tại Bãi Cát B.',
   },
@@ -277,7 +275,6 @@ export const INITIAL_TRIPS: OrderTrip[] = [
     secondWeightTime: '2026-09-20T15:55:00Z',
     netWeight: 30300,
     completedTime: '2026-09-20T16:00:00Z',
-    scaleOperator: 'Trần Văn Mạnh',
     notes: 'Chuyến hoàn tất xuất sắc.',
   }
 ];

@@ -1,8 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useStore } from '../../store/dispatchStore';
 import { Modal } from '../common/Modal';
-import { RelationBadge } from '../common/Badge';
-import { Command, VehicleCard, RelationType } from '../../types';
 import { formatWeight } from '../../utils/formatters';
 import { soundFx } from '../../utils/audio';
 import { 
@@ -37,28 +35,20 @@ export const DispatchWizard: React.FC<DispatchWizardProps> = ({
   const [dispatchNotes, setDispatchNotes] = useState('');
   const [cmdSearch, setCmdSearch] = useState('');
   const [vehSearch, setVehSearch] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Auto pre-populate when triggered from Command or Vehicle tables
   useEffect(() => {
     if (isOpen) {
       setStep(1);
-      setSelectedCommandIds(preselectedCommandId ? [preselectedCommandId] : []);
-      setSelectedVehicleIds(preselectedVehicleId ? [preselectedVehicleId] : []);
+      setSelectedCommandIds(preselectedCommandId ? [String(preselectedCommandId)] : []);
+      setSelectedVehicleIds(preselectedVehicleId ? [String(preselectedVehicleId)] : []);
       setDispatchNotes('');
       setCmdSearch('');
       setVehSearch('');
+      setIsSubmitting(false);
     }
   }, [isOpen, preselectedCommandId, preselectedVehicleId]);
-
-  // Determine current relation type
-  const relationType: RelationType = React.useMemo(() => {
-    const cCount = selectedCommandIds.length;
-    const vCount = selectedVehicleIds.length;
-    if (cCount <= 1 && vCount <= 1) return '1-1';
-    if (cCount === 1 && vCount > 1) return '1-N';
-    if (cCount > 1 && vCount === 1) return 'N-1';
-    return 'N-N';
-  }, [selectedCommandIds.length, selectedVehicleIds.length]);
 
   const toggleCommand = (id: string) => {
     setSelectedCommandIds((prev) =>
@@ -96,15 +86,19 @@ export const DispatchWizard: React.FC<DispatchWizardProps> = ({
   });
 
   const handleFinish = () => {
+    if (isSubmitting) return;
     if (selectedCommandIds.length === 0 || selectedVehicleIds.length === 0) {
       alert('Vui lòng chọn ít nhất 1 Lệnh và 1 Xe.');
       return;
     }
 
+    setIsSubmitting(true);
     const res = createDispatchOrder(selectedCommandIds, selectedVehicleIds, dispatchNotes);
     if (res) {
       soundFx.playScaleCaptureTone();
       onClose();
+    } else {
+      setIsSubmitting(false);
     }
   };
 
@@ -118,7 +112,6 @@ export const DispatchWizard: React.FC<DispatchWizardProps> = ({
           <span>Tạo Phiếu Điều Phối Ghép Lệnh & Xe</span>
         </div>
       }
-      subtitle="Thiết lập liên kết 1-1, 1-N, N-1 hoặc N-N cho luồng phương tiện qua cổng"
       maxWidth="2xl"
     >
       <div className="space-y-4">
@@ -174,16 +167,13 @@ export const DispatchWizard: React.FC<DispatchWizardProps> = ({
           </div>
         </div>
 
-        {/* Dynamic Mapping Badge Banner */}
-        <div className="flex items-center justify-between p-3 rounded-lg bg-slate-100 dark:bg-industrial-950 border border-slate-200 dark:border-industrial-800">
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-slate-500 dark:text-slate-400 font-semibold">
-              QUAN HỆ ĐIỀU PHỐI TỰ TÍNH:
-            </span>
-            <RelationBadge relation={relationType} />
-          </div>
+        {/* Selection Summary Banner */}
+        <div className="flex items-center justify-between px-3.5 py-2.5 rounded-lg bg-slate-100 dark:bg-industrial-950 border border-slate-200 dark:border-industrial-800">
+          <span className="text-xs text-slate-600 dark:text-slate-400 font-semibold">
+            Thông tin ghép lệnh:
+          </span>
           <div className="text-xs font-mono font-bold text-industrial-900 dark:text-white">
-            {selectedCommandIds.length} Lệnh ⇄ {selectedVehicleIds.length} Phương Tiện
+            Đã chọn: {selectedCommandIds.length} Lệnh ⇄ {selectedVehicleIds.length} Phương Tiện
           </div>
         </div>
 
@@ -428,8 +418,9 @@ export const DispatchWizard: React.FC<DispatchWizardProps> = ({
           ) : (
             <button
               type="button"
+              disabled={isSubmitting}
               onClick={handleFinish}
-              className="flex items-center gap-1.5 px-6 py-2.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 active:scale-95 rounded-lg shadow-md transition"
+              className="flex items-center gap-1.5 px-6 py-2.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 active:scale-95 rounded-lg shadow-md transition disabled:opacity-50"
             >
               <CheckCircle2 className="w-4 h-4" />
               <span>Hoàn Tất Ghép & Cấp Lốt Ra Vào</span>

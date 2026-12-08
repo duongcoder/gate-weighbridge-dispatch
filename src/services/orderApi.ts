@@ -21,6 +21,8 @@ export interface BackendOrderItem {
    *   false = Đang trong trạm (In-Station) — xe đang vận hành
    */
   cardStatus?: boolean;
+  /** true = lượt lịch sử / đã bị thay thế bởi lượt hoặc lệnh mới hơn */
+  isHistoricalRound?: boolean;
 
   // ===== DỮ LIỆU CÂN THỰC TẾ ghép từ dbo.Weighing theo BIỂN SỐ XE — đơn vị TẤN =====
   /** Lần cân #1 (dbo.Weighing.Mass) */
