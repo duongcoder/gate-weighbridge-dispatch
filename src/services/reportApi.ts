@@ -30,7 +30,11 @@ export interface WeighingReportItem {
   trangThai: string;
   // Thông tin ảnh chụp lượt cân
   hasImage?: boolean;
+  hasImages?: boolean;
   tableWeighingImageId?: string | null;
+  dateTime1?: string | null;
+  dateTime2?: string | null;
+  images?: WeighingImageItem[];
   // Tiến trình 4 bước & kiểm soát đúng/nhầm kho (từ dbo.Weighing + dbo.InOut + dbo.SetInput)
   commandDepot?: string | null;
   steps?: TripTimelineStep[];
@@ -41,12 +45,18 @@ export interface WeighingImageItem {
   key: string;
   label: string;
   path: string;
+  round?: 1 | 2;
+  roundTime?: string | null;
+  url?: string;
 }
 
 export interface WeighingImageResponse {
   soHD: string;
   hasImage: boolean;
+  hasImages?: boolean;
   tableWeighingImageId?: string | null;
+  dateTime1?: string | null;
+  dateTime2?: string | null;
   images: WeighingImageItem[];
 }
 
@@ -433,8 +443,15 @@ export const reportApi = {
   },
 };
 
-export function buildImageViewUrl(relativePath: string): string {
-  return `${API_BASE_URL}/reports/images/view?path=${encodeURIComponent(relativePath)}`;
+export function buildImageViewUrl(relativePath: string, apiUrl?: string): string {
+  if (apiUrl) {
+    if (/^https?:\/\//i.test(apiUrl)) return apiUrl;
+    if (apiUrl.startsWith('/api/') && API_BASE_URL.endsWith('/api')) {
+      return `${API_BASE_URL.slice(0, -4)}${apiUrl}`;
+    }
+    if (apiUrl.startsWith('/')) return apiUrl;
+  }
+  return `${API_BASE_URL}/weighings/image?path=${encodeURIComponent(relativePath)}`;
 }
 
 function filterLocalWeighings(filter: ReportFilter): ReportSummary {
