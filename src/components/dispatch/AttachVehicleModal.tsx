@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useStore } from '../../store/dispatchStore';
 import { Modal } from '../common/Modal';
-import { Truck, Plus, Check } from 'lucide-react';
-import { formatWeight } from '../../utils/formatters';
+import { Truck } from 'lucide-react';
 
 interface AttachVehicleModalProps {
   isOpen: boolean;
@@ -95,7 +94,7 @@ export const AttachVehicleModal: React.FC<AttachVehicleModalProps> = ({
                 <div
                   key={veh.id}
                   onClick={() => setSelectedVehicleId(veh.id)}
-                  className={`p-3 rounded-lg border cursor-pointer flex items-center justify-between transition ${
+                  className={`p-3 rounded-lg border cursor-pointer transition ${
                     isSelected
                       ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/40 ring-1 ring-amber-500'
                       : 'border-slate-200 dark:border-industrial-800 hover:border-slate-300'
@@ -112,12 +111,9 @@ export const AttachVehicleModal: React.FC<AttachVehicleModalProps> = ({
                         </span>
                       )}
                     </div>
-                    <div className="text-xs text-slate-500">
+                    <div className="text-xs text-slate-500 mt-0.5">
                       Lái xe: {veh.driverName} ({veh.driverPhone || '---'})
                     </div>
-                  </div>
-                  <div className="font-mono text-xs font-bold text-slate-600 dark:text-slate-300">
-                    Bì: {formatWeight(veh.defaultTareWeight)}
                   </div>
                 </div>
               );
