@@ -18,6 +18,8 @@ export interface WeighingReportItem {
   ngayGioCan: string;
   bienSoXe: string;
   laiXe: string;
+  driverName?: string | null;
+  driverPhone?: string | null;
   khachHang: string;
   buyer?: string | null;
   seller?: string | null;
@@ -409,6 +411,20 @@ const FALLBACK_WEIGHINGS: WeighingReportItem[] = [
   },
 ];
 
+export function mapWeighingReportItem(item: WeighingReportItem): WeighingReportItem {
+  const rawDriver = (item.driverName ?? '').trim();
+  const rawLaiXe = (item.laiXe ?? '').trim();
+  const resolvedDriver =
+    rawDriver || (rawLaiXe && rawLaiXe !== 'Tài xế vãng lai' ? rawLaiXe : '');
+
+  return {
+    ...item,
+    driverName: resolvedDriver || null,
+    driverPhone: item.driverPhone?.trim() || null,
+    laiXe: resolvedDriver || 'Tài xế vãng lai',
+  };
+}
+
 export const reportApi = {
   async getWeighingReport(filters: ReportFilter = {}): Promise<ReportSummary> {
     try {
@@ -428,7 +444,10 @@ export const reportApi = {
           PageSize: filters.pageSize || 20,
         },
       });
-      return response.data;
+      return {
+        ...response.data,
+        items: (response.data.items ?? []).map(mapWeighingReportItem),
+      };
     } catch (error) {
       console.warn('Backend /reports/weighing API not reachable or unauthorized. Using realistic local data:', error);
       return filterLocalWeighings(filters);
@@ -524,7 +543,7 @@ function filterLocalWeighings(filter: ReportFilter): ReportSummary {
   const pageSize = filter.pageSize || 20;
   const items = list
     .slice((page - 1) * pageSize, page * pageSize)
-    .map((it) => ({ ...it, buyer: it.buyer || it.khachHang }));
+    .map((it) => mapWeighingReportItem({ ...it, buyer: it.buyer || it.khachHang }));
 
   return {
     tongLuotCan,

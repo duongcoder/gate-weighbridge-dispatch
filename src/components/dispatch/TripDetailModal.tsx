@@ -1,15 +1,29 @@
-import React from 'react';
-import { OrderTrip } from '../../types';
-import { useStore } from '../../store/dispatchStore';
+import React, { useState, useEffect } from 'react';
+import { OrderTrip, TripTimelineStep } from '../../types';
+import { useStore, buildDefaultTimeline } from '../../store/dispatchStore';
 import { Modal } from '../common/Modal';
 import { GateStepBadge } from '../common/Badge';
 import { formatWeight, formatDateTime } from '../../utils/formatters';
+import { buildImageViewUrl } from '../../services/reportApi';
 import {
   Truck,
   Scale,
   Printer,
   UserMinus,
   FileText,
+  Check,
+  Warehouse,
+  PackageCheck,
+  Clock,
+  MapPin,
+  Camera,
+  StickyNote,
+  X,
+  ZoomIn,
+  Maximize2,
+  AlertTriangle,
+  QrCode,
+  CheckCircle2,
 } from 'lucide-react';
 
 interface TripDetailModalProps {
@@ -20,6 +34,21 @@ interface TripDetailModalProps {
   onOpenTicket: (trip: OrderTrip) => void;
 }
 
+function getTimelineIcon(stepCode: TripTimelineStep['stepCode']) {
+  switch (stepCode) {
+    case 'WEIGH_1':
+      return Scale;
+    case 'WAREHOUSE_IN':
+      return Warehouse;
+    case 'WAREHOUSE_OUT':
+      return PackageCheck;
+    case 'WEIGH_2':
+      return Scale;
+    default:
+      return Clock;
+  }
+}
+
 export const TripDetailModal: React.FC<TripDetailModalProps> = ({
   isOpen,
   onClose,
@@ -27,6 +56,24 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
   onOpenTicket,
 }) => {
   const { orders, commands, vehicles, detachVehicleFromOrder } = useStore();
+  const [zoomImage, setZoomImage] = useState<{ label: string; src: string } | null>(null);
+  const [brokenPaths, setBrokenPaths] = useState<Set<string>>(new Set());
+
+  const handleClose = () => {
+    setZoomImage(null);
+    setBrokenPaths(new Set());
+    onClose();
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && zoomImage) {
+        setZoomImage(null);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [zoomImage]);
 
   if (!trip) return null;
 
@@ -38,17 +85,34 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
 
   const isInbound = primaryCommand?.type === 'Nhập hàng';
 
+  const steps: TripTimelineStep[] =
+    trip.timeline && trip.timeline.length === 4
+      ? trip.timeline
+      : buildDefaultTimeline(trip);
+
+  const currentStep = steps.find((s) => s.status === 'CURRENT');
+  const completedCount = steps.filter((s) => s.status === 'COMPLETED').length;
+
   const handleDetach = () => {
     if (window.confirm(`Xác nhận tách xe ${trip.plateNumber} ra khỏi lệnh điều phối ${parentOrder?.code}?`)) {
       detachVehicleFromOrder(trip.id);
-      onClose();
+      handleClose();
     }
   };
 
+  const markBroken = (path: string) => {
+    setBrokenPaths((prev) => {
+      const next = new Set(prev);
+      next.add(path);
+      return next;
+    });
+  };
+
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
+    <>
+      <Modal
+        isOpen={isOpen}
+        onClose={handleClose}
         title={
           <div className="flex items-center gap-2">
             <Truck className="w-5 h-5 text-amber-500" />
@@ -74,6 +138,9 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
               )}
             </div>
             <div className="flex items-center gap-2">
+              <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-white dark:bg-industrial-900 border border-slate-200 dark:border-industrial-700 text-slate-700 dark:text-slate-300">
+                {completedCount}/4 bước{currentStep ? ` · Đang: ${currentStep.label}` : ''}
+              </span>
               <GateStepBadge step={trip.step} />
             </div>
           </div>
@@ -143,6 +210,265 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
             </div>
           </div>
 
+          {/* 4-Step Real-time Timeline (Weighing + InOut + SetInput) */}
+          <div className="p-4 rounded-xl border border-slate-200 dark:border-industrial-800 bg-slate-50 dark:bg-industrial-950 space-y-3">
+            <h4 className="font-bold text-xs uppercase tracking-wider text-slate-500 flex items-center justify-between">
+              <span className="flex items-center gap-1.5">
+                <Clock className="w-4 h-4 text-amber-500" />
+                Tiến Trình 4 Bước Thực Tế (Cổng · Bàn Cân · Kho)
+              </span>
+              {trip.weighTicketNo && (
+                <span className="text-[11px] font-mono font-bold text-amber-600 dark:text-amber-400">
+                  SoHD: {trip.weighTicketNo}
+                </span>
+              )}
+            </h4>
+
+            <div className="space-y-2.5">
+              {steps.map((step, idx) => {
+                const isCompleted = step.status === 'COMPLETED';
+                const isCurrent = step.status === 'CURRENT';
+                const isWh = step.stepCode === 'WAREHOUSE_IN' || step.stepCode === 'WAREHOUSE_OUT';
+                const isWrongWarehouse = isWh && isCompleted && step.isWarehouseValid === false;
+                const isValidWarehouse = isWh && isCompleted && step.isWarehouseValid !== false;
+                const Icon = getTimelineIcon(step.stepCode);
+
+                const imageItems =
+                  step.imageItems && step.imageItems.length > 0
+                    ? step.imageItems
+                    : (step.images || []).map((path, imgIdx) => ({
+                        key: `img-${imgIdx}`,
+                        label: `Ảnh #${imgIdx + 1}`,
+                        path,
+                      }));
+                const visibleImages = imageItems.filter((img) => !brokenPaths.has(img.path));
+
+                return (
+                  <div key={step.stepCode} className="relative flex gap-3">
+                    {/* Left Vertical Line & Node */}
+                    <div className="flex flex-col items-center">
+                      <div
+                        className={`w-7 h-7 rounded-full border flex items-center justify-center shrink-0 z-10 ${
+                          isWrongWarehouse
+                            ? 'bg-rose-600 border-rose-500 text-white ring-4 ring-rose-500/25 shadow-sm'
+                            : isCompleted
+                            ? 'bg-emerald-500 border-emerald-600 text-white shadow-sm'
+                            : isCurrent
+                            ? 'bg-amber-500 border-amber-400 text-white ring-4 ring-amber-500/20 animate-pulse'
+                            : 'bg-white dark:bg-industrial-900 border-slate-300 dark:border-industrial-700 text-slate-400'
+                        }`}
+                      >
+                        {isWrongWarehouse ? (
+                          <AlertTriangle className="w-3.5 h-3.5" />
+                        ) : isCompleted ? (
+                          <Check className="w-4 h-4 stroke-[3]" />
+                        ) : (
+                          <Icon className="w-3.5 h-3.5" />
+                        )}
+                      </div>
+                      {idx < steps.length - 1 && (
+                        <div
+                          className={`w-0.5 flex-1 my-1 rounded-full ${
+                            isWrongWarehouse
+                              ? 'bg-rose-500'
+                              : isCompleted
+                              ? 'bg-emerald-500'
+                              : 'bg-slate-200 dark:bg-industrial-800'
+                          }`}
+                        />
+                      )}
+                    </div>
+
+                    {/* Right Step Content Card */}
+                    <div
+                      className={`flex-1 rounded-xl border p-3 text-xs transition ${
+                        isWrongWarehouse
+                          ? 'bg-rose-50/70 dark:bg-rose-950/35 border-rose-300 dark:border-rose-800'
+                          : isCompleted
+                          ? 'bg-white dark:bg-industrial-900 border-emerald-200 dark:border-emerald-900/60'
+                          : isCurrent
+                          ? 'bg-amber-50/60 dark:bg-amber-950/30 border-amber-300 dark:border-amber-800'
+                          : 'bg-white/60 dark:bg-industrial-900/40 border-slate-200 dark:border-industrial-800 opacity-75'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-bold text-sm text-industrial-900 dark:text-white">
+                            {step.stepNumber}. {step.label}
+                          </span>
+                          {isWrongWarehouse ? (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/80 dark:text-rose-300 dark:border-rose-700">
+                              <AlertTriangle className="w-3 h-3" />
+                              Nhầm kho
+                            </span>
+                          ) : isValidWarehouse ? (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-800">
+                              <CheckCircle2 className="w-3 h-3" />
+                              Đúng kho
+                            </span>
+                          ) : (
+                            <span
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                                isCompleted
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-800'
+                                  : isCurrent
+                                  ? 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/80 dark:text-amber-300 dark:border-amber-700'
+                                  : 'bg-slate-100 text-slate-500 border-slate-200 dark:bg-industrial-800 dark:text-slate-400 dark:border-industrial-700'
+                              }`}
+                            >
+                              {isCompleted ? 'Hoàn thành' : isCurrent ? 'Đang thực hiện' : 'Chưa tới'}
+                            </span>
+                          )}
+                          {isValidWarehouse && step.hasWrongWarehouseScan && (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800">
+                              <AlertTriangle className="w-3 h-3" />
+                              Từng quét nhầm trước đó
+                            </span>
+                          )}
+                        </div>
+
+                        <span className="font-mono text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                          {step.timestamp ? formatDateTime(step.timestamp) : 'Chưa ghi nhận'}
+                        </span>
+                      </div>
+
+                      {/* Details Grid */}
+                      {(step.locationOrReaderName || step.valueText || step.ticketNo || step.note) && (
+                        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-600 dark:text-slate-300">
+                          {step.locationOrReaderName && (
+                            <span className="inline-flex items-center gap-1">
+                              <MapPin className="w-3.5 h-3.5 text-sky-500" />
+                              <span>Đầu đọc / Kho:</span>
+                              <b className="text-industrial-900 dark:text-white">{step.locationOrReaderName}</b>
+                            </span>
+                          )}
+                          {step.valueText && (
+                            <span className="inline-flex items-center gap-1 font-mono">
+                              <Scale className="w-3.5 h-3.5 text-emerald-500" />
+                              <b className="text-emerald-600 dark:text-emerald-400">{step.valueText}</b>
+                            </span>
+                          )}
+                          {step.ticketNo && (
+                            <span className="inline-flex items-center gap-1 font-mono text-slate-500 dark:text-slate-400">
+                              <FileText className="w-3 h-3 text-amber-500" />
+                              Phiếu: {step.ticketNo}
+                            </span>
+                          )}
+                          {step.note && (
+                            <span className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400">
+                              <StickyNote className="w-3 h-3 text-amber-500" />
+                              {step.note}
+                            </span>
+                          )}
+                        </div>
+                      )}
+
+                      {/* InOut Camera & Plate Images */}
+                      {visibleImages.length > 0 && (
+                        <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-industrial-800">
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1 mb-1.5">
+                            <Camera className="w-3 h-3 text-indigo-500" />
+                            Hình ảnh ghi nhận ({visibleImages.length})
+                          </div>
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            {visibleImages.map((img) => {
+                              const src = buildImageViewUrl(img.path);
+                              return (
+                                <button
+                                  key={`${img.key}-${img.path}`}
+                                  type="button"
+                                  onClick={() => setZoomImage({ label: `${step.label} — ${img.label}`, src })}
+                                  className="group relative aspect-[4/3] rounded-lg overflow-hidden border border-slate-200 dark:border-industrial-700 bg-slate-100 dark:bg-industrial-950 cursor-zoom-in"
+                                  title={`Phóng to: ${img.label}`}
+                                >
+                                  <img
+                                    src={src}
+                                    alt={img.label}
+                                    loading="lazy"
+                                    onError={() => markBroken(img.path)}
+                                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                                  />
+                                  <span className="absolute inset-x-0 bottom-0 px-1.5 py-0.5 text-[9px] font-semibold bg-black/60 text-white truncate text-left">
+                                    {img.label}
+                                  </span>
+                                  <span className="absolute top-1 right-1 p-1 rounded bg-black/50 text-white opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <Maximize2 className="w-3 h-3" />
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Warehouse QR Scan Logs (nếu có lượt quét kho) */}
+          {trip.warehouseScanLogs && trip.warehouseScanLogs.length > 0 && (
+            <div className="p-3.5 rounded-xl border border-slate-200 dark:border-industrial-800 bg-slate-50 dark:bg-industrial-950 space-y-2.5">
+              <h4 className="font-bold text-xs uppercase tracking-wider text-slate-500 flex items-center justify-between">
+                <span className="flex items-center gap-1.5">
+                  <QrCode className="w-4 h-4 text-amber-500" />
+                  Lịch Sử Quét QR Kho ({trip.warehouseScanLogs.length} lần)
+                </span>
+                {trip.commandDepot && (
+                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    Kho theo lệnh: <b className="text-industrial-900 dark:text-white">{trip.commandDepot}</b>
+                  </span>
+                )}
+              </h4>
+              <div className="rounded-lg border border-slate-200 dark:border-industrial-800 overflow-x-auto bg-white dark:bg-industrial-900">
+                <table className="w-full text-left border-collapse text-[11px]">
+                  <thead>
+                    <tr className="bg-slate-50 dark:bg-industrial-950 border-b border-slate-200 dark:border-industrial-800 text-slate-500 dark:text-slate-400 font-bold uppercase">
+                      <th className="p-2 text-center w-10">#</th>
+                      <th className="p-2">Đầu đọc / Kho</th>
+                      <th className="p-2">Thời gian</th>
+                      <th className="p-2 text-center">Kết quả</th>
+                      <th className="p-2">Ghi chú</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-industrial-800">
+                    {trip.warehouseScanLogs.map((log, i) => (
+                      <tr
+                        key={`${log.inOutId}-${i}`}
+                        className={log.isValid === false ? 'bg-rose-50/80 dark:bg-rose-950/35' : ''}
+                      >
+                        <td className="p-2 text-center font-mono text-slate-400">#{i + 1}</td>
+                        <td className="p-2 font-semibold text-industrial-900 dark:text-white">
+                          {log.warehouseName}
+                        </td>
+                        <td className="p-2 font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                          {log.scanTime ? formatDateTime(log.scanTime) : '---'}
+                        </td>
+                        <td className="p-2 text-center">
+                          {log.isValid === true ? (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                              Đúng kho (1)
+                            </span>
+                          ) : log.isValid === false ? (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300">
+                              Nhầm kho (0)
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-500 dark:bg-industrial-800 dark:text-slate-400">
+                              Chưa gắn cờ
+                            </span>
+                          )}
+                        </td>
+                        <td className="p-2 text-slate-500 dark:text-slate-400">{log.note || '---'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
           {/* Summary Weight Cards */}
           <div className="p-3.5 rounded-xl border border-slate-200 dark:border-industrial-800 bg-slate-50 dark:bg-industrial-950 space-y-3">
             <h4 className="font-bold text-xs uppercase tracking-wider text-slate-500 flex items-center justify-between">
@@ -207,7 +533,7 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  onClose();
+                  handleClose();
                   onOpenTicket(trip);
                 }}
                 className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-lg border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-900 hover:bg-slate-100 dark:hover:bg-industrial-800 text-slate-700 dark:text-slate-200 transition"
@@ -219,7 +545,7 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
 
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               className="px-4 py-2 text-xs font-semibold rounded-lg bg-slate-100 dark:bg-industrial-800 hover:bg-slate-200 dark:hover:bg-industrial-700 text-slate-700 dark:text-slate-200 transition"
             >
               Đóng
@@ -227,5 +553,36 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
           </div>
         </div>
       </Modal>
+
+      {/* Zoom Image Lightbox */}
+      {zoomImage && (
+        <div
+          className="fixed inset-0 z-[90] flex items-center justify-center p-4 sm:p-8 bg-black/90 backdrop-blur-sm animate-in fade-in"
+          onClick={() => setZoomImage(null)}
+        >
+          <button
+            type="button"
+            onClick={() => setZoomImage(null)}
+            className="absolute top-4 right-4 p-2 rounded-full bg-white/10 text-white hover:bg-white/20 transition"
+            title="Đóng (Esc)"
+          >
+            <X className="w-6 h-6" />
+          </button>
+
+          <div className="flex flex-col items-center max-w-5xl w-full max-h-full">
+            <span className="mb-3 flex items-center gap-1.5 text-sm font-bold text-white">
+              <ZoomIn className="w-4 h-4" />
+              {zoomImage.label}
+            </span>
+            <img
+              src={zoomImage.src}
+              alt={zoomImage.label}
+              className="max-w-full max-h-[80vh] object-contain rounded-lg shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            />
+          </div>
+        </div>
+      )}
+    </>
   );
 };

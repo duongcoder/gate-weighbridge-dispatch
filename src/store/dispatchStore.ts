@@ -7,6 +7,7 @@ import {
   GateStep, 
   RelationType, 
   CommandStatus,
+  CommandType,
   VehicleStatus,
   ScaleReading,
   TripTimelineStep
@@ -1055,6 +1056,70 @@ class DispatchStoreManager {
     }
   }
 
+  async updateDispatchOrder(payload: {
+    orderId: string;
+    commandId: number;
+    code: string;
+    customer: string;
+    seller?: string;
+    depot?: string;
+    material: string;
+    type: CommandType;
+    targetWeight: number;
+    notes?: string;
+    addCardIds: number[];
+    removeCardIds: number[];
+  }) {
+    await orderApi.updateOrder(payload.commandId, {
+      commandId: payload.commandId,
+      code: payload.code,
+      customer: payload.customer,
+      seller: payload.seller ?? '',
+      depot: payload.depot ?? 'Kho 1',
+      material: payload.material,
+      type: payload.type,
+      targetWeight: payload.targetWeight,
+      notes: payload.notes ?? '',
+      addCardIds: payload.addCardIds,
+      removeCardIds: payload.removeCardIds,
+    });
+
+    const cmdIdStr = payload.commandId.toString();
+    const orderCode = `DSP-${payload.code}`;
+
+    this.commands = this.commands.map((c) =>
+      c.id === cmdIdStr
+        ? {
+            ...c,
+            code: payload.code,
+            customer: payload.customer,
+            seller: payload.seller || undefined,
+            depot: payload.depot || c.depot,
+            material: payload.material,
+            type: payload.type,
+            targetWeight: payload.targetWeight,
+            notes: payload.notes ?? c.notes,
+          }
+        : c
+    );
+
+    this.orders = this.orders.map((o) =>
+      o.id === payload.orderId
+        ? {
+            ...o,
+            code: orderCode,
+            notes: payload.notes || o.notes,
+          }
+        : o
+    );
+
+    saveStorage(STORAGE_KEYS.COMMANDS, this.commands);
+    saveStorage(STORAGE_KEYS.ORDERS, this.orders);
+    this.notify();
+
+    await this.fetchInitialData({ preserveProgress: true });
+  }
+
   completeOrder(orderId: string) {
     if (!orderId || !String(orderId).trim()) {
       console.warn('completeOrder: orderId rỗng hoặc không hợp lệ');
@@ -1222,6 +1287,8 @@ export function useStore() {
     advanceTripStep: (tId: string, step?: GateStep, weights?: { firstWeight?: number; secondWeight?: number; netWeight?: number; operator?: string; notes?: string }) => dispatchStore.advanceTripStep(tId, step, weights),
     detachVehicleFromOrder: (tId: string) => dispatchStore.detachVehicleFromOrder(tId),
     attachVehicleToOrder: (oId: string, vId: string) => dispatchStore.attachVehicleToOrder(oId, vId),
+    updateDispatchOrder: (payload: Parameters<typeof dispatchStore.updateDispatchOrder>[0]) =>
+      dispatchStore.updateDispatchOrder(payload),
     completeOrder: (oId: string) => dispatchStore.completeOrder(oId),
     // Scale Hardware Sim
     setSimulatedScaleWeight: (w: number, stable?: boolean) => dispatchStore.setSimulatedScaleWeight(w, stable),

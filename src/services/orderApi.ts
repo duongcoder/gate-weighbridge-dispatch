@@ -120,6 +120,33 @@ export interface BatchDispatchPayload {
   gateId?: number;
 }
 
+export interface UpdateDispatchOrderPayload {
+  commandId: number;
+  code?: string;
+  customer?: string;
+  seller?: string;
+  depot?: string;
+  material?: string;
+  type?: string;
+  sort_weigh?: number;
+  targetWeight?: number;
+  notes?: string;
+  addCardIds: number[];
+  removeCardIds: number[];
+  gateId?: number;
+}
+
+export interface UpdateDispatchOrderResult {
+  success: boolean;
+  commandId: number;
+  code?: string;
+  unit?: number;
+  addedCount: number;
+  removedCount: number;
+  releasedCards: number;
+  message?: string;
+}
+
 export const orderApi = {
   async getOrders(params?: { commandId?: number; cardId?: number }): Promise<BackendOrderItem[]> {
     const res = await api.get<BackendOrderItem[]>('/orders', { params });
@@ -138,6 +165,11 @@ export const orderApi = {
 
   async batchDispatch(data: BatchDispatchPayload): Promise<{ success: boolean; createdCount: number }> {
     const res = await api.post<{ success: boolean; createdCount: number }>('/orders/batch', data);
+    return res.data;
+  },
+
+  async updateOrder(commandId: number, data: UpdateDispatchOrderPayload): Promise<UpdateDispatchOrderResult> {
+    const res = await api.put<UpdateDispatchOrderResult>(`/orders/${commandId}`, data);
     return res.data;
   },
 

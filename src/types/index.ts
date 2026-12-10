@@ -8,9 +8,10 @@ export interface Command {
   type: CommandType;
   customer: string;
   seller?: string;
+  depot?: string;
   material: string;
-  targetWeight: number; // in Metric Tons (Tấn)
-  completedWeight: number; // in Metric Tons (Tấn)
+  targetWeight: number; // in kg
+  completedWeight: number; // in kg
   status: CommandStatus;
   notes?: string;
   createdAt: string;

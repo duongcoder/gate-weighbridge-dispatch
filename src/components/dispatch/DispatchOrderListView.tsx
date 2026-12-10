@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { CheckCircle2 } from 'lucide-react';
 import { DispatchOrder, OrderTrip, OrderStatusFilter } from '../../types';
 import { useStore } from '../../store/dispatchStore';
 import {
@@ -9,6 +10,7 @@ import {
   ORDER_FLAT_TABLE_COL_SPAN,
   ORDER_FLAT_TABLE_MIN_WIDTH,
 } from './DispatchTable';
+import { EditDispatchModal } from './EditDispatchModal';
 
 interface DispatchOrderListViewProps {
   orders: DispatchOrder[];
@@ -45,6 +47,14 @@ export const DispatchOrderListView: React.FC<DispatchOrderListViewProps> = ({
     orderId: string;
     anchorRect: PopoverAnchorRect;
   } | null>(null);
+  const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
+  const [saveToast, setSaveToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!saveToast) return;
+    const timer = window.setTimeout(() => setSaveToast(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [saveToast]);
 
   const getOrderTrips = (order: DispatchOrder): OrderTrip[] => {
     if (!order.id) return [];
@@ -108,50 +118,83 @@ export const DispatchOrderListView: React.FC<DispatchOrderListViewProps> = ({
     : undefined;
 
   return (
-    <div className="bg-white dark:bg-industrial-900 rounded-xl border border-slate-200 dark:border-industrial-800 shadow-sm overflow-hidden">
-      <div className="overflow-x-auto w-full">
-        <table className={`w-full text-left border-collapse text-xs ${ORDER_FLAT_TABLE_MIN_WIDTH}`}>
-          <DispatchOrderFlatTableHead />
+    <div className="space-y-3">
+      {saveToast && (
+        <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold text-emerald-700 dark:text-emerald-300 shadow-sm">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{saveToast}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSaveToast(null)}
+            className="text-[11px] underline hover:no-underline"
+          >
+            Đóng
+          </button>
+        </div>
+      )}
 
-          <tbody className="divide-y divide-slate-100 dark:divide-industrial-800/80">
-            {orders.length === 0 ? (
-              <tr>
-                <td colSpan={ORDER_FLAT_TABLE_COL_SPAN} className="p-8 text-center text-slate-400 dark:text-slate-500">
-                  Không tìm thấy lệnh điều phối nào ở trạng thái «{statusLabel || 'Đang chạy'}» phù hợp với từ khóa tìm kiếm.
-                </td>
-              </tr>
-            ) : (
-              orders.map((order, idx) => (
-                <DispatchOrderFlatRow
-                  key={order.id}
-                  index={idx}
-                  order={order}
-                  commands={commands}
-                  orderTrips={getOrderTrips(order)}
-                  statusFilter={statusFilter}
-                  isPopoverOpen={popoverState?.orderId === order.id}
-                  onTogglePopover={handleTogglePopover}
-                  onSelectTrip={onSelectTrip}
-                  onAttachVehicle={onAttachVehicle}
-                  onCompleteOrder={handleCompleteOrder}
-                />
-              ))
-            )}
-          </tbody>
-        </table>
+      <div className="bg-white dark:bg-industrial-900 rounded-xl border border-slate-200 dark:border-industrial-800 shadow-sm overflow-hidden">
+        <div className="overflow-x-auto w-full">
+          <table className={`w-full text-left border-collapse text-xs ${ORDER_FLAT_TABLE_MIN_WIDTH}`}>
+            <DispatchOrderFlatTableHead />
+
+            <tbody className="divide-y divide-slate-100 dark:divide-industrial-800/80">
+              {orders.length === 0 ? (
+                <tr>
+                  <td colSpan={ORDER_FLAT_TABLE_COL_SPAN} className="p-8 text-center text-slate-400 dark:text-slate-500">
+                    Không tìm thấy lệnh điều phối nào ở trạng thái «{statusLabel || 'Đang chạy'}» phù hợp với từ khóa tìm kiếm.
+                  </td>
+                </tr>
+              ) : (
+                orders.map((order, idx) => (
+                  <DispatchOrderFlatRow
+                    key={order.id}
+                    index={idx}
+                    order={order}
+                    commands={commands}
+                    orderTrips={getOrderTrips(order)}
+                    statusFilter={statusFilter}
+                    isPopoverOpen={popoverState?.orderId === order.id}
+                    onTogglePopover={handleTogglePopover}
+                    onSelectTrip={onSelectTrip}
+                    onAttachVehicle={onAttachVehicle}
+                    onCompleteOrder={handleCompleteOrder}
+                    onEditOrder={
+                      statusFilter === 'ACTIVE' && order.status !== 'COMPLETED'
+                        ? (ord) => {
+                            setPopoverState(null);
+                            setEditingOrderId(ord.id);
+                          }
+                        : undefined
+                    }
+                  />
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {popoverState && activePopoverOrder && activePopoverTrips.length > 0 && (
+          <OrderVehiclesPopover
+            orderCode={activePopoverOrder.code}
+            commandCode={activePopoverCommandCode || undefined}
+            trips={activePopoverTrips}
+            anchorRect={popoverState.anchorRect}
+            onClose={() => setPopoverState(null)}
+            onOpenTicket={onOpenTicket}
+            onSelectTrip={onSelectTrip}
+          />
+        )}
       </div>
 
-      {popoverState && activePopoverOrder && activePopoverTrips.length > 0 && (
-        <OrderVehiclesPopover
-          orderCode={activePopoverOrder.code}
-          commandCode={activePopoverCommandCode || undefined}
-          trips={activePopoverTrips}
-          anchorRect={popoverState.anchorRect}
-          onClose={() => setPopoverState(null)}
-          onOpenTicket={onOpenTicket}
-          onSelectTrip={onSelectTrip}
-        />
-      )}
+      <EditDispatchModal
+        isOpen={Boolean(editingOrderId)}
+        orderId={editingOrderId}
+        onClose={() => setEditingOrderId(null)}
+        onSaved={(msg) => setSaveToast(msg)}
+      />
     </div>
   );
 };

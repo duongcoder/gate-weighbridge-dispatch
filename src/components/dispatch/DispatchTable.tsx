@@ -4,7 +4,7 @@ import { OrderTrip, DispatchOrder, Command, OrderStatusFilter } from '../../type
 import { useStore } from '../../store/dispatchStore';
 import { formatKgNumber, formatWeight, formatWeightKg } from '../../utils/formatters';
 import { Authorize } from '../common/Authorize';
-import { Printer, Eye, ChevronDown, X, Truck, Plus } from 'lucide-react';
+import { Printer, Eye, ChevronDown, X, Truck, Plus, Pencil } from 'lucide-react';
 
 /**
  * ============================================================================
@@ -310,6 +310,7 @@ interface DispatchOrderFlatRowProps {
   onSelectTrip: (trip: OrderTrip) => void;
   onAttachVehicle: (orderId: string) => void;
   onCompleteOrder: (order: DispatchOrder) => void;
+  onEditOrder?: (order: DispatchOrder) => void;
 }
 
 /**
@@ -327,6 +328,7 @@ export const DispatchOrderFlatRow: React.FC<DispatchOrderFlatRowProps> = ({
   onSelectTrip,
   onAttachVehicle,
   onCompleteOrder,
+  onEditOrder,
 }) => {
   const matchedCommands = order.commandIds
     .filter((id) => typeof id === 'string' && id.trim().length > 0)
@@ -357,9 +359,18 @@ export const DispatchOrderFlatRow: React.FC<DispatchOrderFlatRowProps> = ({
 
   const visibleTrips = orderTrips.slice(0, 2);
   const remainingCount = Math.max(0, orderTrips.length - 2);
+  const isEditableRow = statusFilter === 'ACTIVE' && order.status !== 'COMPLETED' && Boolean(onEditOrder);
 
   return (
-    <tr className="hover:bg-slate-50/80 dark:hover:bg-industrial-800/50 transition-colors">
+    <tr
+      onClick={isEditableRow ? () => onEditOrder?.(order) : undefined}
+      title={isEditableRow ? 'Bấm vào dòng để chỉnh sửa điều phối & thông tin lệnh' : undefined}
+      className={
+        isEditableRow
+          ? 'group cursor-pointer hover:bg-amber-50/60 dark:hover:bg-amber-950/25 transition-colors'
+          : 'hover:bg-slate-50/80 dark:hover:bg-industrial-800/50 transition-colors'
+      }
+    >
       {/* 1. STT */}
       <td className="py-2.5 px-3 align-middle text-center font-mono text-slate-400 whitespace-nowrap">
         {index + 1}
@@ -369,10 +380,13 @@ export const DispatchOrderFlatRow: React.FC<DispatchOrderFlatRowProps> = ({
       <td className="py-2.5 px-3 align-middle whitespace-nowrap">
         <div className="flex items-center gap-2">
           <span
-            className="font-mono font-bold text-amber-600 dark:text-amber-400"
+            className="inline-flex items-center gap-1 font-mono font-bold text-amber-600 dark:text-amber-400"
             title={primaryCmd ? `${commandCodeText} (${order.code})` : order.code}
           >
-            {commandCodeText}
+            <span>{commandCodeText}</span>
+            {isEditableRow && (
+              <Pencil className="w-3 h-3 text-slate-400 group-hover:text-amber-600 dark:text-slate-500 dark:group-hover:text-amber-400 transition-colors shrink-0" />
+            )}
           </span>
           <span
             className={`inline-block whitespace-nowrap text-[10px] font-bold px-2 py-0.5 rounded-full border ${
@@ -426,7 +440,10 @@ export const DispatchOrderFlatRow: React.FC<DispatchOrderFlatRowProps> = ({
                 <button
                   key={trip.id}
                   type="button"
-                  onClick={() => onSelectTrip(trip)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelectTrip(trip);
+                  }}
                   className="inline-flex items-center gap-1.5 font-mono font-bold text-xs text-industrial-900 dark:text-white bg-slate-100 dark:bg-industrial-800 hover:bg-amber-50 dark:hover:bg-amber-950/50 px-2 py-0.5 rounded border border-slate-300 dark:border-industrial-700 hover:border-amber-400 dark:hover:border-amber-600 transition whitespace-nowrap"
                   title={`${trip.plateNumber} · ${trip.driverName || 'Tài xế vãng lai'} · ${weighStatus.label} (#1: ${formatWeight(trip.firstWeight)} | #2: ${formatWeight(trip.secondWeight)} | Hàng: ${formatWeight(trip.netWeight)}) — Bấm để xem chi tiết`}
                 >
@@ -483,7 +500,10 @@ export const DispatchOrderFlatRow: React.FC<DispatchOrderFlatRowProps> = ({
           <div className="inline-flex items-center justify-end gap-1.5">
             <button
               type="button"
-              onClick={() => onAttachVehicle(order.id)}
+              onClick={(e) => {
+                e.stopPropagation();
+                onAttachVehicle(order.id);
+              }}
               className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-industrial-800 hover:bg-slate-200 dark:hover:bg-industrial-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-industrial-700 transition whitespace-nowrap"
               title="Bổ sung thêm xe vào lệnh này"
             >
@@ -493,7 +513,10 @@ export const DispatchOrderFlatRow: React.FC<DispatchOrderFlatRowProps> = ({
             <button
               type="button"
               disabled={!order.id || order.commandIds.length === 0}
-              onClick={() => onCompleteOrder(order)}
+              onClick={(e) => {
+                e.stopPropagation();
+                onCompleteOrder(order);
+              }}
               className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition whitespace-nowrap disabled:opacity-40"
               title="Hoàn tất toàn bộ lệnh điều phối này"
             >

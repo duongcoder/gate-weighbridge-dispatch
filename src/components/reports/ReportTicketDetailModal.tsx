@@ -365,7 +365,11 @@ export const ReportTicketDetailModal: React.FC<ReportTicketDetailModalProps> = (
               <div>
                 <span className="text-slate-400">Lái xe:</span>
                 <p className="font-medium text-industrial-900 dark:text-white mt-0.5">
-                  {ticket.laiXe}
+                  {ticket.driverName?.trim()
+                    ? ticket.driverPhone?.trim()
+                      ? `${ticket.driverName.trim()} (${ticket.driverPhone.trim()})`
+                      : ticket.driverName.trim()
+                    : ticket.laiXe?.trim() || 'Tài xế vãng lai'}
                 </p>
               </div>
               <div>

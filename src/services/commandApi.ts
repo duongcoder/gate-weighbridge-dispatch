@@ -54,6 +54,7 @@ export function mapBackendCommandToFrontend(item: BackendCommandItem): Command {
     type: (item.type as CommandType) || 'Nhập hàng',
     customer: item.customer || 'Khách hàng vãng lai',
     seller: item.seller || undefined,
+    depot: item.depot || undefined,
     material: item.material || 'Hàng tổng hợp',
     targetWeight: item.targetWeight ?? 0,
     // Khối lượng ĐÃ CÂN: lấy giá trị LỚN HƠN giữa dbo.command.Weigh và tổng hàng ròng Net
@@ -83,6 +84,7 @@ export const commandApi = {
       type: cmd.type,
       customer: cmd.customer,
       seller: cmd.seller,
+      depot: cmd.depot,
       material: cmd.material,
       targetWeight: cmd.targetWeight,
       status: cmd.status,
@@ -99,6 +101,7 @@ export const commandApi = {
       type: updates.type,
       customer: updates.customer,
       seller: updates.seller,
+      depot: updates.depot,
       material: updates.material,
       targetWeight: updates.targetWeight,
       completedWeight: updates.completedWeight,
