@@ -176,7 +176,7 @@ export const DispatchOrderListView: React.FC<DispatchOrderListViewProps> = ({
           </table>
         </div>
 
-        {popoverState && activePopoverOrder && activePopoverTrips.length > 0 && (
+        {popoverState && activePopoverOrder && (
           <OrderVehiclesPopover
             orderCode={activePopoverOrder.code}
             commandCode={activePopoverCommandCode || undefined}

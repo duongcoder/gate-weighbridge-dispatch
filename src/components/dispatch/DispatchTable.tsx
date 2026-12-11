@@ -131,6 +131,10 @@ export const OrderVehiclesPopover: React.FC<OrderVehiclesPopoverProps> = ({
       const target = e.target as HTMLElement | null;
       if (!target) return;
       if (popoverRef.current?.contains(target)) return;
+      if (target.closest('[data-popover-ignore="true"]')) {
+        onClose();
+        return;
+      }
       if (target.closest('[data-vehicle-popover-trigger="true"]')) return;
       onClose();
     };
@@ -176,6 +180,8 @@ export const OrderVehiclesPopover: React.FC<OrderVehiclesPopoverProps> = ({
   return createPortal(
     <div
       ref={popoverRef}
+      onClick={(e) => e.stopPropagation()}
+      onMouseDown={(e) => e.stopPropagation()}
       style={{
         left: `${clampedLeft}px`,
         top: `${fixedTop}px`,
@@ -205,7 +211,10 @@ export const OrderVehiclesPopover: React.FC<OrderVehiclesPopoverProps> = ({
 
         <button
           type="button"
-          onClick={onClose}
+          onClick={(e) => {
+            e.stopPropagation();
+            onClose();
+          }}
           className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-industrial-800 transition shrink-0"
           title="Đóng danh sách (Esc)"
         >
@@ -215,7 +224,12 @@ export const OrderVehiclesPopover: React.FC<OrderVehiclesPopoverProps> = ({
 
       {/* Danh sách xe cuộn mượt */}
       <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 dark:divide-industrial-800">
-        {trips.map((trip, idx) => {
+        {trips.length === 0 ? (
+          <div className="px-4 py-6 text-center text-xs text-slate-400 dark:text-slate-500">
+            Lệnh này hiện chưa có phương tiện nào được ghép.
+          </div>
+        ) : (
+          trips.map((trip, idx) => {
           const weighStatus = getTripWeighStatus(trip);
           return (
             <div
@@ -267,7 +281,8 @@ export const OrderVehiclesPopover: React.FC<OrderVehiclesPopoverProps> = ({
                 <Authorize form="Frm_WeighingTicket" action="baoCao" mode="disable">
                   <button
                     type="button"
-                    onClick={() => {
+                    onClick={(e) => {
+                      e.stopPropagation();
                       onOpenTicket(trip);
                       onClose();
                     }}
@@ -280,7 +295,8 @@ export const OrderVehiclesPopover: React.FC<OrderVehiclesPopoverProps> = ({
 
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={(e) => {
+                    e.stopPropagation();
                     onSelectTrip(trip);
                     onClose();
                   }}
@@ -292,7 +308,8 @@ export const OrderVehiclesPopover: React.FC<OrderVehiclesPopoverProps> = ({
               </div>
             </div>
           );
-        })}
+        })
+        )}
       </div>
     </div>,
     document.body
@@ -358,6 +375,7 @@ export const DispatchOrderFlatRow: React.FC<DispatchOrderFlatRowProps> = ({
   // Đo chiều rộng khả dụng thực tế của ô Biển Số Xe bằng ResizeObserver
   // để hiển thị tối đa trên 1 hàng ngang duy nhất, tự thu gọn phần dư vào +N xe ▾.
   const vehiclesCellRef = useRef<HTMLDivElement | null>(null);
+  const moreBtnRef = useRef<HTMLButtonElement | null>(null);
   const [containerWidth, setContainerWidth] = useState<number>(() =>
     typeof window !== 'undefined'
       ? Math.max(280, Math.min(960, window.innerWidth - 960))
@@ -397,15 +415,27 @@ export const DispatchOrderFlatRow: React.FC<DispatchOrderFlatRowProps> = ({
     : 0;
   const isEditableRow = statusFilter === 'ACTIVE' && order.status !== 'COMPLETED' && Boolean(onEditOrder);
 
+  const handleRowTogglePopover = (fallbackEl: HTMLElement) => {
+    const anchorEl = moreBtnRef.current ?? vehiclesCellRef.current ?? fallbackEl;
+    const rect = anchorEl.getBoundingClientRect();
+    onTogglePopover(order, {
+      top: rect.top,
+      bottom: rect.bottom,
+      left: rect.left,
+      right: rect.right,
+    });
+  };
+
   return (
     <tr
-      onClick={isEditableRow ? () => onEditOrder?.(order) : undefined}
-      title={isEditableRow ? 'Bấm vào dòng để chỉnh sửa điều phối & thông tin lệnh' : undefined}
-      className={
-        isEditableRow
-          ? 'group cursor-pointer divide-x divide-slate-300/90 dark:divide-industrial-800/75 hover:bg-amber-50/60 dark:hover:bg-amber-950/25 transition-colors'
-          : 'divide-x divide-slate-300/90 dark:divide-industrial-800/75 hover:bg-slate-50/80 dark:hover:bg-industrial-800/50 transition-colors'
-      }
+      data-vehicle-popover-trigger="true"
+      onClick={(e) => handleRowTogglePopover(e.currentTarget)}
+      title="Bấm vào dòng để xem toàn bộ danh sách xe của lệnh này"
+      className={`cursor-pointer divide-x divide-slate-300/90 dark:divide-industrial-800/75 transition-colors ${
+        isPopoverOpen
+          ? 'bg-amber-50/75 dark:bg-amber-950/30'
+          : 'hover:bg-amber-50/55 dark:hover:bg-amber-950/20'
+      }`}
     >
       {/* 1. STT */}
       <td className="px-4 py-3 align-middle text-center font-mono text-slate-400 w-12 min-w-[48px] whitespace-nowrap">
@@ -415,12 +445,23 @@ export const DispatchOrderFlatRow: React.FC<DispatchOrderFlatRowProps> = ({
       {/* 2. MÃ LỆNH */}
       <td className="px-4 py-3 align-middle w-px min-w-[115px] whitespace-nowrap">
         <span
-          className="inline-flex items-center gap-1.5 font-mono font-bold text-amber-600 dark:text-amber-400"
+          className="inline-flex items-center gap-1 font-mono font-bold text-amber-600 dark:text-amber-400"
           title={primaryCmd ? `${commandCodeText} (${order.code})` : order.code}
         >
           <span>{commandCodeText}</span>
           {isEditableRow && (
-            <Pencil className="w-3 h-3 text-slate-400 group-hover:text-amber-600 dark:text-slate-500 dark:group-hover:text-amber-400 transition-colors shrink-0" />
+            <button
+              type="button"
+              data-popover-ignore="true"
+              onClick={(e) => {
+                e.stopPropagation();
+                onEditOrder?.(order);
+              }}
+              title="Chỉnh sửa điều phối & thông tin lệnh"
+              className="inline-flex items-center justify-center p-1 rounded hover:bg-amber-100 dark:hover:bg-amber-900/60 text-slate-400 hover:text-amber-600 dark:text-slate-500 dark:hover:text-amber-400 transition-colors shrink-0"
+            >
+              <Pencil className="w-3.5 h-3.5" />
+            </button>
           )}
         </span>
       </td>
@@ -464,6 +505,7 @@ export const DispatchOrderFlatRow: React.FC<DispatchOrderFlatRowProps> = ({
                   <button
                     key={trip.id}
                     type="button"
+                    data-popover-ignore="true"
                     onClick={(e) => {
                       e.stopPropagation();
                       onSelectTrip(trip);
@@ -479,6 +521,7 @@ export const DispatchOrderFlatRow: React.FC<DispatchOrderFlatRowProps> = ({
 
               {remainingCount > 0 && (
                 <button
+                  ref={moreBtnRef}
                   type="button"
                   data-vehicle-popover-trigger="true"
                   onClick={(e) => {
@@ -525,6 +568,7 @@ export const DispatchOrderFlatRow: React.FC<DispatchOrderFlatRowProps> = ({
           <div className="inline-flex items-center justify-center gap-1.5">
             <button
               type="button"
+              data-popover-ignore="true"
               onClick={(e) => {
                 e.stopPropagation();
                 onAttachVehicle(order.id);
@@ -537,6 +581,7 @@ export const DispatchOrderFlatRow: React.FC<DispatchOrderFlatRowProps> = ({
             </button>
             <button
               type="button"
+              data-popover-ignore="true"
               disabled={!order.id || order.commandIds.length === 0}
               onClick={(e) => {
                 e.stopPropagation();
