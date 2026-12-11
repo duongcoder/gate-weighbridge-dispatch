@@ -1,19 +1,16 @@
 import React, { useState, useMemo } from 'react';
-import { VehicleCard, VehicleStatus } from '../../types';
+import { VehicleCard } from '../../types';
 import { useStore } from '../../store/dispatchStore';
 import { VehicleStatusBadge } from '../common/Badge';
 import { Authorize } from '../common/Authorize';
-import { 
-  Plus, 
-  Trash2, 
-  CreditCard, 
-  Truck, 
-  Share2, 
-  Filter, 
-  Phone, 
-  Lock, 
-  Unlock, 
-  ScanLine 
+import {
+  Plus,
+  Trash2,
+  Share2,
+  Filter,
+  Phone,
+  Lock,
+  Unlock,
 } from 'lucide-react';
 
 interface VehicleTableProps {
@@ -97,20 +94,28 @@ export const VehicleTable: React.FC<VehicleTableProps> = ({
       </div>
 
       {/* Desktop High-Density Table */}
-      <div className="hidden md:block bg-white dark:bg-industrial-900 rounded-xl border border-slate-200 dark:border-industrial-800 shadow-sm overflow-hidden">
+      <div className="hidden md:block bg-white dark:bg-industrial-900 rounded-xl border border-slate-300/90 dark:border-industrial-800 shadow-sm overflow-hidden">
         <div className="overflow-x-auto w-full">
-        <table className="w-full text-left border-collapse text-xs min-w-[850px]">
+        <table className="w-full table-fixed text-left border-collapse text-xs min-w-[920px]">
+          <colgroup>
+            <col className="w-[13%] min-w-[130px]" />
+            <col className="w-[10%] min-w-[105px]" />
+            <col className="w-[23%] min-w-[195px]" />
+            <col className="w-[23%] min-w-[185px]" />
+            <col className="w-[17%] min-w-[175px]" />
+            <col className="w-[14%] min-w-[130px]" />
+          </colgroup>
           <thead>
-            <tr className="border-b border-slate-200 dark:border-industrial-800 bg-slate-50 dark:bg-industrial-950 text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider">
-              <th className="p-3 w-40 whitespace-nowrap">Biển Số Xe</th>
-              <th className="p-3 w-36 whitespace-nowrap">Cấp Cành</th>
-              <th className="p-3 whitespace-nowrap">Lái Xe & Liên Hệ</th>
-              <th className="p-3 whitespace-nowrap">Đơn Vị Vận Tải</th>
-              <th className="p-3 w-44 text-center whitespace-nowrap">Trạng Thái</th>
-              <th className="p-3 w-36 text-right whitespace-nowrap">Thao Tác</th>
+            <tr className="border-b border-slate-300 dark:border-industrial-800 divide-x divide-slate-300 dark:divide-industrial-800 bg-slate-100/90 dark:bg-industrial-950 text-slate-600 dark:text-slate-400 font-semibold uppercase tracking-wider">
+              <th className="px-4 py-3 w-[13%] min-w-[130px] whitespace-nowrap">Biển Số Xe</th>
+              <th className="px-4 py-3 w-[10%] min-w-[105px] whitespace-nowrap">Cấp Cành</th>
+              <th className="px-4 py-3 w-[23%] min-w-[195px] whitespace-nowrap">Lái Xe & Liên Hệ</th>
+              <th className="px-4 py-3 w-[23%] min-w-[185px] whitespace-nowrap">Đơn Vị Vận Tải</th>
+              <th className="px-4 py-3 w-[17%] min-w-[175px] text-center whitespace-nowrap">Trạng Thái</th>
+              <th className="px-4 py-3 w-[14%] min-w-[130px] text-center whitespace-nowrap">Thao Tác</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-200 dark:divide-industrial-800">
+          <tbody className="divide-y divide-slate-300/75 dark:divide-industrial-800">
             {filteredVehicles.length === 0 ? (
               <tr>
                 <td colSpan={6} className="p-8 text-center text-slate-400 dark:text-slate-500">
@@ -128,29 +133,31 @@ export const VehicleTable: React.FC<VehicleTableProps> = ({
                     key={veh.id}
                     onClick={() => onEditVehicle(veh)}
                     title="Bấm để chỉnh sửa phương tiện"
-                    className="cursor-pointer hover:bg-slate-50/80 dark:hover:bg-industrial-800/50 transition-colors"
+                    className="cursor-pointer divide-x divide-slate-300/90 dark:divide-industrial-800/75 hover:bg-slate-50/80 dark:hover:bg-industrial-800/50 transition-colors"
                   >
-                    <td className="p-3 whitespace-nowrap">
+                    <td className="px-4 py-3 whitespace-nowrap overflow-hidden">
                       <div className="font-mono font-black text-sm text-industrial-900 dark:text-white bg-slate-100 dark:bg-industrial-800 px-2 py-0.5 rounded border border-slate-300 dark:border-industrial-700 inline-block whitespace-nowrap">
                         {veh.plateNumber || '---'}
                       </div>
                     </td>
-                    <td className="p-3 font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                    <td className="px-4 py-3 font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap truncate overflow-hidden" title={veh.trailerPlate || ''}>
                       {veh.trailerPlate || '---'}
                     </td>
-                    <td className="p-3">
-                      <div className="font-medium text-industrial-900 dark:text-white">
+                    <td className="px-4 py-3 overflow-hidden">
+                      <div className="font-medium text-industrial-900 dark:text-white truncate" title={veh.driverName || ''}>
                         {veh.driverName || '---'}
                       </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                        <Phone className="w-3 h-3" />
-                        <span>{veh.driverPhone || '---'}</span>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1 truncate">
+                        <Phone className="w-3 h-3 shrink-0" />
+                        <span className="truncate">{veh.driverPhone || '---'}</span>
                       </div>
                     </td>
-                    <td className="p-3 text-slate-700 dark:text-slate-300 font-medium">
-                      {veh.transportCompany || '---'}
+                    <td className="px-4 py-3 text-slate-700 dark:text-slate-300 font-medium overflow-hidden">
+                      <div className="line-clamp-2 break-words" title={veh.transportCompany || ''}>
+                        {veh.transportCompany || '---'}
+                      </div>
                     </td>
-                    <td className="p-3 text-center whitespace-nowrap">
+                    <td className="px-4 py-3 text-center whitespace-nowrap overflow-hidden">
                       <div className="flex flex-col items-center gap-1">
                         <VehicleStatusBadge status={veh.status} />
                         {linkedTrip && (
@@ -160,9 +167,10 @@ export const VehicleTable: React.FC<VehicleTableProps> = ({
                         )}
                       </div>
                     </td>
-                    <td className="p-3 text-right whitespace-nowrap">
-                      <div className="flex items-center justify-end gap-1.5">
-                        {veh.status === 'Rảnh (Idle)' && (
+                    <td className="px-2.5 py-3 text-center whitespace-nowrap overflow-hidden">
+                      <div className="grid grid-cols-3 w-[108px] mx-auto place-items-center">
+                        {/* Vị trí 1: Ghép lệnh nhanh (hoặc ô giữ chỗ trống để giữ trục dọc cho 2 nút sau) */}
+                        {veh.status === 'Rảnh (Idle)' ? (
                           <Authorize form="Frm_DispatchOrder" action="them" mode="disable">
                             <button
                               type="button"
@@ -170,13 +178,17 @@ export const VehicleTable: React.FC<VehicleTableProps> = ({
                                 e.stopPropagation();
                                 onDispatchWithVehicle(veh.id);
                               }}
-                              className="p-1.5 rounded text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/60"
+                              className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/60 transition-colors"
                               title="Ghép lệnh cho xe này"
                             >
                               <Share2 className="w-4 h-4" />
                             </button>
                           </Authorize>
+                        ) : (
+                          <span className="inline-block w-8 h-8" aria-hidden="true" />
                         )}
+
+                        {/* Vị trí 2: Khóa / Mở khóa xe */}
                         <Authorize form="Frm_CardVehicle" action="sua" mode="disable">
                           <button
                             type="button"
@@ -184,7 +196,7 @@ export const VehicleTable: React.FC<VehicleTableProps> = ({
                               e.stopPropagation();
                               toggleStatus(veh);
                             }}
-                            className="p-1.5 rounded text-slate-500 hover:bg-slate-100 dark:hover:bg-industrial-800"
+                            className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-industrial-800 transition-colors"
                             title={veh.status === 'Tạm khóa (Blocked)' ? 'Mở khóa xe' : 'Tạm khóa xe'}
                           >
                             {veh.status === 'Tạm khóa (Blocked)' ? (
@@ -194,6 +206,8 @@ export const VehicleTable: React.FC<VehicleTableProps> = ({
                             )}
                           </button>
                         </Authorize>
+
+                        {/* Vị trí 3: Xóa phương tiện */}
                         <Authorize form="Frm_CardVehicle" action="xoa" mode="disable">
                           <button
                             type="button"
@@ -203,7 +217,7 @@ export const VehicleTable: React.FC<VehicleTableProps> = ({
                                 deleteVehicle(veh.id);
                               }
                             }}
-                            className="p-1.5 rounded text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/60"
+                            className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/60 transition-colors"
                             title="Xóa phương tiện"
                           >
                             <Trash2 className="w-4 h-4" />

@@ -3,6 +3,7 @@ import { CheckCircle2 } from 'lucide-react';
 import { DispatchOrder, OrderTrip, OrderStatusFilter } from '../../types';
 import { useStore } from '../../store/dispatchStore';
 import {
+  DispatchOrderFlatTableColGroup,
   DispatchOrderFlatTableHead,
   DispatchOrderFlatRow,
   OrderVehiclesPopover,
@@ -135,12 +136,13 @@ export const DispatchOrderListView: React.FC<DispatchOrderListViewProps> = ({
         </div>
       )}
 
-      <div className="bg-white dark:bg-industrial-900 rounded-xl border border-slate-200 dark:border-industrial-800 shadow-sm overflow-hidden">
+      <div className="bg-white dark:bg-industrial-900 rounded-xl border border-slate-300/90 dark:border-industrial-800 shadow-sm overflow-hidden">
         <div className="overflow-x-auto w-full">
-          <table className={`w-full text-left border-collapse text-xs ${ORDER_FLAT_TABLE_MIN_WIDTH}`}>
+          <table className={`w-full table-fixed text-left border-collapse text-xs ${ORDER_FLAT_TABLE_MIN_WIDTH}`}>
+            <DispatchOrderFlatTableColGroup />
             <DispatchOrderFlatTableHead />
 
-            <tbody className="divide-y divide-slate-100 dark:divide-industrial-800/80">
+            <tbody className="divide-y divide-slate-300/75 dark:divide-industrial-800">
               {orders.length === 0 ? (
                 <tr>
                   <td colSpan={ORDER_FLAT_TABLE_COL_SPAN} className="p-8 text-center text-slate-400 dark:text-slate-500">

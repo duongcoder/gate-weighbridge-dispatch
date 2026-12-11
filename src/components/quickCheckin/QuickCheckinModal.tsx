@@ -65,7 +65,7 @@ export const QuickCheckinModal: React.FC<QuickCheckinModalProps> = ({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!inputPlateOrCard.trim() || !selectedCommandId) {
       alert('Vui lòng nhập Biển số xe và chọn Lệnh vận chuyển.');
@@ -91,11 +91,16 @@ export const QuickCheckinModal: React.FC<QuickCheckinModalProps> = ({
     if (!vehicleIdToUse) return;
 
     // Create 1-1 dispatch order for this vehicle
-    const result = createDispatchOrder([selectedCommandId], [vehicleIdToUse], 'Khai báo nhanh tại barrier');
-    if (result) {
-      soundFx.playBarrierOpenTone();
-      setAssignedTicketToken(`GATE-${Math.floor(100 + Math.random() * 900)}`);
-      setIsSuccess(true);
+    try {
+      const result = await createDispatchOrder([selectedCommandId], [vehicleIdToUse], 'Khai báo nhanh');
+      if (result) {
+        soundFx.playBarrierOpenTone();
+        setAssignedTicketToken(`GATE-${Math.floor(100 + Math.random() * 900)}`);
+        setIsSuccess(true);
+      }
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { message?: string } }; message?: string };
+      alert(apiErr?.response?.data?.message || apiErr?.message || 'Không thể ghép lệnh cho xe này.');
     }
   };
 

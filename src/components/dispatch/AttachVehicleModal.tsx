@@ -14,7 +14,7 @@ export const AttachVehicleModal: React.FC<AttachVehicleModalProps> = ({
   onClose,
   orderId,
 }) => {
-  const { orders, trips, vehicles, attachVehicleToOrder } = useStore();
+  const { orders, trips, commands, vehicles, attachVehicleToOrder } = useStore();
   const [selectedVehicleId, setSelectedVehicleId] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -105,11 +105,33 @@ export const AttachVehicleModal: React.FC<AttachVehicleModalProps> = ({
                       <span className="font-mono font-black text-sm text-industrial-900 dark:text-white">
                         {veh.plateNumber}
                       </span>
-                      {veh.status !== 'Rảnh (Idle)' && (
-                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                          Đang chạy lệnh khác
-                        </span>
-                      )}
+                      {veh.status !== 'Rảnh (Idle)' && (() => {
+                        const otherOrderIds = new Set(
+                          trips
+                            .filter(
+                              (t) =>
+                                String(t.vehicleId) === String(veh.id) &&
+                                t.orderId !== order.id &&
+                                t.step !== 'COMPLETED' &&
+                                t.isHistoricalRound !== true
+                            )
+                            .map((t) => t.orderId)
+                        );
+                        const otherCodes = orders
+                          .filter((o) => o.status === 'ACTIVE' && otherOrderIds.has(o.id))
+                          .flatMap((o) =>
+                            o.commandIds.map(
+                              (cId) => commands.find((c) => c.id === cId)?.code || `CMD-${cId}`
+                            )
+                          );
+                        return (
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                            {otherCodes.length > 0
+                              ? `Đang chạy ${Array.from(new Set(otherCodes)).join(', ')}`
+                              : 'Đang trong trạm'}
+                          </span>
+                        );
+                      })()}
                     </div>
                     <div className="text-xs text-slate-500 mt-0.5">
                       Lái xe: {veh.driverName} ({veh.driverPhone || '---'})

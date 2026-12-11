@@ -72,17 +72,30 @@ function getTripWeighStatus(trip: OrderTrip): {
   };
 }
 
+export const DispatchOrderFlatTableColGroup: React.FC = () => (
+  <colgroup>
+    <col className="w-12 min-w-[48px]" />
+    <col className="w-[11%] min-w-[125px]" />
+    <col className="w-[19%] min-w-[190px]" />
+    <col className="w-[12%] min-w-[130px]" />
+    <col className="w-[10%] min-w-[110px]" />
+    <col className="w-[22%] min-w-[235px]" />
+    <col className="w-[13%] min-w-[160px]" />
+    <col className="w-[13%] min-w-[200px]" />
+  </colgroup>
+);
+
 export const DispatchOrderFlatTableHead: React.FC = () => (
   <thead>
-    <tr className="bg-slate-50 dark:bg-industrial-950 border-b border-slate-200 dark:border-industrial-800 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-      <th className="py-2.5 px-3 text-center w-12 min-w-[48px] whitespace-nowrap">STT</th>
-      <th className="py-2.5 px-3 min-w-[195px] whitespace-nowrap">Mã Lệnh</th>
-      <th className="py-2.5 px-3 min-w-[160px] whitespace-nowrap">Khách Hàng / Đối Tác</th>
-      <th className="py-2.5 px-3 min-w-[140px] whitespace-nowrap">Mặt Hàng</th>
-      <th className="py-2.5 px-3 min-w-[110px] text-center whitespace-nowrap">Nghiệp Vụ</th>
-      <th className="py-2.5 px-3 min-w-[230px] whitespace-nowrap">Biển Số Xe</th>
-      <th className="py-2.5 px-3 min-w-[155px] text-right whitespace-nowrap">Sản Lượng (kg)</th>
-      <th className="py-2.5 px-3 min-w-[210px] text-right whitespace-nowrap">Thao Tác</th>
+    <tr className="border-b border-slate-300 dark:border-industrial-800 divide-x divide-slate-300 dark:divide-industrial-800 bg-slate-100/90 dark:bg-industrial-950 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+      <th className="px-4 py-3 text-center w-12 min-w-[48px] whitespace-nowrap">STT</th>
+      <th className="px-4 py-3 w-[11%] min-w-[125px] whitespace-nowrap">Mã Lệnh</th>
+      <th className="px-4 py-3 w-[19%] min-w-[190px] whitespace-nowrap">Khách Hàng / Đối Tác</th>
+      <th className="px-4 py-3 w-[12%] min-w-[130px] whitespace-nowrap">Mặt Hàng</th>
+      <th className="px-4 py-3 w-[10%] min-w-[110px] text-center whitespace-nowrap">Nghiệp Vụ</th>
+      <th className="px-4 py-3 w-[22%] min-w-[235px] whitespace-nowrap">Biển Số Xe</th>
+      <th className="px-4 py-3 w-[13%] min-w-[160px] text-right whitespace-nowrap">Sản Lượng (kg)</th>
+      <th className="px-4 py-3 w-[13%] min-w-[200px] text-center whitespace-nowrap">Thao Tác</th>
     </tr>
   </thead>
 );
@@ -341,8 +354,6 @@ export const DispatchOrderFlatRow: React.FC<DispatchOrderFlatRowProps> = ({
       ? matchedCommands.map((c) => c.code).join(', ')
       : order.code;
 
-  const isCompletedStatus = statusFilter === 'COMPLETED' || order.status === 'COMPLETED';
-
   const customerText =
     [...new Set(matchedCommands.map((c) => c.customer?.trim()).filter(Boolean))].join(', ') || '---';
 
@@ -367,59 +378,46 @@ export const DispatchOrderFlatRow: React.FC<DispatchOrderFlatRowProps> = ({
       title={isEditableRow ? 'Bấm vào dòng để chỉnh sửa điều phối & thông tin lệnh' : undefined}
       className={
         isEditableRow
-          ? 'group cursor-pointer hover:bg-amber-50/60 dark:hover:bg-amber-950/25 transition-colors'
-          : 'hover:bg-slate-50/80 dark:hover:bg-industrial-800/50 transition-colors'
+          ? 'group cursor-pointer divide-x divide-slate-300/90 dark:divide-industrial-800/75 hover:bg-amber-50/60 dark:hover:bg-amber-950/25 transition-colors'
+          : 'divide-x divide-slate-300/90 dark:divide-industrial-800/75 hover:bg-slate-50/80 dark:hover:bg-industrial-800/50 transition-colors'
       }
     >
       {/* 1. STT */}
-      <td className="py-2.5 px-3 align-middle text-center font-mono text-slate-400 whitespace-nowrap">
+      <td className="px-4 py-3 align-middle text-center font-mono text-slate-400 whitespace-nowrap overflow-hidden">
         {index + 1}
       </td>
 
-      {/* 2. MÃ LỆNH + badge trạng thái gọn */}
-      <td className="py-2.5 px-3 align-middle min-w-[195px] whitespace-nowrap">
-        <div className="flex items-center gap-2">
-          <span
-            className="inline-flex items-center gap-1 font-mono font-bold text-amber-600 dark:text-amber-400"
-            title={primaryCmd ? `${commandCodeText} (${order.code})` : order.code}
-          >
-            <span>{commandCodeText}</span>
-            {isEditableRow && (
-              <Pencil className="w-3 h-3 text-slate-400 group-hover:text-amber-600 dark:text-slate-500 dark:group-hover:text-amber-400 transition-colors shrink-0" />
-            )}
-          </span>
-          <span
-            className={`inline-block whitespace-nowrap text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-              isCompletedStatus
-                ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
-                : 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800'
-            }`}
-          >
-            {isCompletedStatus ? 'Hoàn thành' : 'Đang điều phối'}
-          </span>
-        </div>
+      {/* 2. MÃ LỆNH */}
+      <td className="px-4 py-3 align-middle whitespace-nowrap overflow-hidden">
+        <span
+          className="inline-flex items-center gap-1.5 font-mono font-bold text-amber-600 dark:text-amber-400 max-w-full truncate"
+          title={primaryCmd ? `${commandCodeText} (${order.code})` : order.code}
+        >
+          <span className="truncate">{commandCodeText}</span>
+          {isEditableRow && (
+            <Pencil className="w-3 h-3 text-slate-400 group-hover:text-amber-600 dark:text-slate-500 dark:group-hover:text-amber-400 transition-colors shrink-0" />
+          )}
+        </span>
       </td>
 
       {/* 3. KHÁCH HÀNG / ĐỐI TÁC */}
-      <td
-        className="py-2.5 px-3 align-middle font-medium text-industrial-900 dark:text-white min-w-[150px] max-w-[260px] xl:max-w-[340px] truncate"
-        title={customerText}
-      >
-        {customerText}
+      <td className="px-4 py-3 align-middle font-medium text-industrial-900 dark:text-white overflow-hidden">
+        <div className="line-clamp-2 break-words" title={customerText}>
+          {customerText}
+        </div>
       </td>
 
       {/* 4. MẶT HÀNG */}
-      <td
-        className="py-2.5 px-3 align-middle font-semibold text-slate-700 dark:text-slate-200 min-w-[130px] max-w-[220px] xl:max-w-[300px] truncate"
-        title={materialText}
-      >
-        {materialText}
+      <td className="px-4 py-3 align-middle font-semibold text-slate-700 dark:text-slate-200 overflow-hidden">
+        <div className="line-clamp-2 break-words" title={materialText}>
+          {materialText}
+        </div>
       </td>
 
       {/* 5. NGHIỆP VỤ */}
-      <td className="py-2.5 px-3 align-middle min-w-[110px] text-center whitespace-nowrap">
+      <td className="px-4 py-3 align-middle text-center whitespace-nowrap overflow-hidden">
         <span
-          className={`inline-block whitespace-nowrap text-[10px] font-bold px-2 py-0.5 rounded-full border ${getDispatchOperationBadge(opType)}`}
+          className={`inline-block max-w-full truncate whitespace-nowrap text-[10px] font-bold px-2 py-0.5 rounded-full border ${getDispatchOperationBadge(opType)}`}
           title={opType || opLabel}
         >
           {opLabel}
@@ -427,7 +425,7 @@ export const DispatchOrderFlatRow: React.FC<DispatchOrderFlatRowProps> = ({
       </td>
 
       {/* 6. BIỂN SỐ XE */}
-      <td className="py-2.5 px-3 align-middle min-w-[230px] whitespace-nowrap">
+      <td className="px-4 py-3 align-middle whitespace-nowrap overflow-hidden">
         {orderTrips.length === 0 ? (
           <span className="text-[11px] italic text-slate-400 dark:text-slate-500">
             Chưa có xe
@@ -484,7 +482,7 @@ export const DispatchOrderFlatRow: React.FC<DispatchOrderFlatRowProps> = ({
       </td>
 
       {/* 7. SẢN LƯỢNG (KG) */}
-      <td className="py-2.5 px-3 align-middle min-w-[155px] text-right font-mono whitespace-nowrap">
+      <td className="px-4 py-3 align-middle text-right font-mono whitespace-nowrap overflow-hidden">
         <span className="font-bold text-emerald-600 dark:text-emerald-400">
           {formatKgNumber(weighedKg)}
         </span>
@@ -495,9 +493,9 @@ export const DispatchOrderFlatRow: React.FC<DispatchOrderFlatRowProps> = ({
       </td>
 
       {/* 8. THAO TÁC */}
-      <td className="py-2.5 px-3 align-middle min-w-[210px] text-right whitespace-nowrap">
+      <td className="px-4 py-3 align-middle text-center whitespace-nowrap overflow-hidden">
         {statusFilter === 'ACTIVE' && order.status !== 'COMPLETED' ? (
-          <div className="inline-flex items-center justify-end gap-1.5">
+          <div className="inline-flex items-center justify-center gap-1.5">
             <button
               type="button"
               onClick={(e) => {

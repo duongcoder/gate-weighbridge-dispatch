@@ -605,14 +605,28 @@ class DispatchStoreManager {
   // -------------------------------------------------------------
   // DISPATCH ORDERS & GHÉP LỆNH (Map dbo.Order)
   // -------------------------------------------------------------
-  createDispatchOrder(
+  async createDispatchOrder(
     commandIds: string[],
     vehicleIds: string[],
     notes?: string
-  ): { order: DispatchOrder; orders: DispatchOrder[]; trips: OrderTrip[] } | null {
+  ): Promise<{ order: DispatchOrder; orders: DispatchOrder[]; trips: OrderTrip[] } | null> {
     const uniqueCommandIds = [...new Set(commandIds.map((id) => String(id).trim()).filter(Boolean))];
     const uniqueVehicleIds = [...new Set(vehicleIds.map((id) => String(id).trim()).filter(Boolean))];
     if (uniqueCommandIds.length === 0 || uniqueVehicleIds.length === 0) return null;
+
+    const trimmedNotes = notes?.trim() || undefined;
+    const numCmds = uniqueCommandIds.map(Number).filter((n) => !isNaN(n) && n > 0);
+    const numVehs = uniqueVehicleIds.map(Number).filter((n) => !isNaN(n) && n > 0);
+
+    // Chờ Backend kiểm tra ràng buộc (chống trùng, xe bận/khóa, độ dài ghi chú) và ghi transaction
+    // thành công vào SQL Server trước khi cập nhật state UI. Nếu có lỗi sẽ ném exception để modal giữ nguyên dữ liệu.
+    if (numCmds.length > 0 && numVehs.length > 0) {
+      await orderApi.batchDispatch({
+        commandIds: numCmds,
+        vehicleIds: numVehs,
+        notes: trimmedNotes,
+      });
+    }
 
     const nowTs = Date.now();
     const updatedOrderMap = new Map<string, DispatchOrder>();
@@ -654,7 +668,7 @@ class DispatchStoreManager {
         relationType,
         status: 'ACTIVE',
         createdAt: existingOrder?.createdAt ?? new Date().toISOString(),
-        notes: notes ?? existingOrder?.notes,
+        notes: trimmedNotes ?? existingOrder?.notes,
         weighedTons: existingOrder?.weighedTons ?? cmd?.completedWeight ?? 0,
       };
 
@@ -678,7 +692,7 @@ class DispatchStoreManager {
           driverPhone: veh?.driverPhone,
           transportCompany: veh?.transportCompany,
           step: 'GATE_IN',
-          notes: notes || `Chuyến theo lệnh ${orderCode}`,
+          notes: trimmedNotes || existingOrder?.notes || `Chuyến theo lệnh ${orderCode}`,
         };
         newTrips.push(trip);
         activeTripByVehicleId.set(vId, tripId);
@@ -699,8 +713,12 @@ class DispatchStoreManager {
 
     const cmdIdSet = new Set(uniqueCommandIds);
     this.commands = this.commands.map((c) => {
-      if (cmdIdSet.has(c.id) && (c.status === 'Không kích hoạt' || c.status === 'Hoàn thành')) {
-        return { ...c, status: 'Đang chạy' };
+      if (cmdIdSet.has(c.id)) {
+        return {
+          ...c,
+          status: 'Đang chạy',
+          ...(trimmedNotes ? { notes: trimmedNotes } : {}),
+        };
       }
       return c;
     });
@@ -719,22 +737,10 @@ class DispatchStoreManager {
     saveStorage(STORAGE_KEYS.COMMANDS, this.commands);
     this.notify();
 
-    // Đồng bộ N x M dòng vào dbo.Order qua API BatchDispatch
-    try {
-      const numCmds = uniqueCommandIds.map(Number).filter((n) => !isNaN(n) && n > 0);
-      const numVehs = uniqueVehicleIds.map(Number).filter((n) => !isNaN(n) && n > 0);
-      if (numCmds.length > 0 && numVehs.length > 0) {
-        orderApi.batchDispatch({
-          commandIds: numCmds,
-          vehicleIds: numVehs,
-          notes,
-        })
-          // ĐỒNG BỘ 2 CHIỀU: sau khi ghi dbo.Order, nạp lại ngay dữ liệu sạch từ SQL Server
-          .then(() => this.fetchInitialData({ preserveProgress: true }))
-          .catch((err) => console.warn('Lỗi gọi API batchDispatch:', err));
-      }
-    } catch (error) {
-      console.warn('Lỗi khởi tạo batchDispatch:', error);
+    if (numCmds.length > 0 && numVehs.length > 0) {
+      await this.fetchInitialData({ preserveProgress: true }).catch((err) =>
+        console.warn('Lỗi đồng bộ dữ liệu sau khi ghép lệnh:', err)
+      );
     }
 
     return { order: targetOrders[0], orders: targetOrders, trips: newTrips };

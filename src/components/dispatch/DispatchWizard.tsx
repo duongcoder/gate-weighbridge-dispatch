@@ -1,18 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useStore } from '../../store/dispatchStore';
 import { Modal } from '../common/Modal';
+import { LengthCounter, LengthLimitHint } from '../common/LengthCounter';
+import { COMMAND_FIELD_LIMITS } from '../../constants/commandConstraints';
 import { formatWeight } from '../../utils/formatters';
 import { soundFx } from '../../utils/audio';
-import { 
-  Share2, 
-  Check, 
-  ArrowRight, 
-  ArrowLeft, 
-  Truck, 
-  FileText, 
-  CheckCircle2, 
-  Search, 
-  AlertCircle 
+import { VehicleCard } from '../../types';
+import {
+  Share2,
+  Check,
+  ArrowRight,
+  ArrowLeft,
+  CheckCircle2,
+  Search,
+  AlertCircle,
 } from 'lucide-react';
 
 interface DispatchWizardProps {
@@ -28,7 +29,7 @@ export const DispatchWizard: React.FC<DispatchWizardProps> = ({
   preselectedCommandId,
   preselectedVehicleId,
 }) => {
-  const { commands, vehicles, createDispatchOrder } = useStore();
+  const { commands, vehicles, orders, trips, createDispatchOrder } = useStore();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [selectedCommandIds, setSelectedCommandIds] = useState<string[]>([]);
   const [selectedVehicleIds, setSelectedVehicleIds] = useState<string[]>([]);
@@ -36,6 +37,158 @@ export const DispatchWizard: React.FC<DispatchWizardProps> = ({
   const [cmdSearch, setCmdSearch] = useState('');
   const [vehSearch, setVehSearch] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Thống kê số xe đang vận hành theo từng lệnh
+  const activeVehicleCountByCommandId = useMemo(() => {
+    const countMap = new Map<string, number>();
+    const activeOrderIdsByCmd = new Map<string, Set<string>>();
+
+    orders.forEach((o) => {
+      if (o.status !== 'ACTIVE') return;
+      o.commandIds.forEach((cmdId) => {
+        let set = activeOrderIdsByCmd.get(cmdId);
+        if (!set) {
+          set = new Set<string>();
+          activeOrderIdsByCmd.set(cmdId, set);
+        }
+        set.add(o.id);
+      });
+    });
+
+    activeOrderIdsByCmd.forEach((orderIds, cmdId) => {
+      const uniqueVehs = new Set(
+        trips
+          .filter(
+            (t) =>
+              Boolean(t.orderId) &&
+              orderIds.has(t.orderId) &&
+              t.step !== 'COMPLETED' &&
+              t.isHistoricalRound !== true
+          )
+          .map((t) => String(t.vehicleId ?? '').trim() || String(t.plateNumber ?? '').trim())
+          .filter(Boolean)
+      );
+      countMap.set(cmdId, uniqueVehs.size);
+    });
+
+    return countMap;
+  }, [orders, trips]);
+
+  // Danh sách các lệnh đang chạy gắn với từng xe (để khóa chọn trùng / chạy chồng chéo)
+  const activeCmdsByVehicleId = useMemo(() => {
+    const map = new Map<string, Array<{ cmdId: string; cmdCode: string }>>();
+    const activeOrderById = new Map(
+      orders.filter((o) => o.status === 'ACTIVE').map((o) => [o.id, o])
+    );
+    const cmdById = new Map(commands.map((c) => [c.id, c]));
+
+    trips.forEach((t) => {
+      if (t.step === 'COMPLETED' || t.isHistoricalRound === true) return;
+      const ord = activeOrderById.get(t.orderId);
+      if (!ord) return;
+
+      const vKey = String(t.vehicleId ?? '').trim();
+      if (!vKey) return;
+
+      let list = map.get(vKey);
+      if (!list) {
+        list = [];
+        map.set(vKey, list);
+      }
+      ord.commandIds.forEach((cId) => {
+        if (!list!.some((x) => x.cmdId === cId)) {
+          const c = cmdById.get(cId);
+          list!.push({ cmdId: cId, cmdCode: c?.code || `CMD-${cId}` });
+        }
+      });
+    });
+
+    return map;
+  }, [orders, trips, commands]);
+
+  const getVehicleAvailability = useCallback(
+    (veh: VehicleCard, cmdIds: string[]) => {
+      if (veh.status === 'Tạm khóa (Blocked)') {
+        return {
+          selectable: false,
+          badges: [
+            {
+              label: 'Đã khóa',
+              cls: 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800',
+            },
+          ],
+          sortOrder: 3,
+        };
+      }
+
+      const activeCmds = activeCmdsByVehicleId.get(veh.id) ?? [];
+      const selectedSet = new Set(cmdIds);
+      const alreadyInSelected = activeCmds.filter((c) => selectedSet.has(c.cmdId));
+      const busyInOther = activeCmds.filter((c) => !selectedSet.has(c.cmdId));
+
+      // Chỉ vô hiệu hóa nếu xe đã có mặt ở TẤT CẢ các lệnh đang chọn ở Bước 1
+      if (cmdIds.length > 0 && alreadyInSelected.length >= cmdIds.length) {
+        return {
+          selectable: false,
+          badges: [
+            {
+              label: `Đã có trên ${alreadyInSelected.map((c) => c.cmdCode).join(', ')}`,
+              cls: 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800',
+            },
+          ],
+          sortOrder: 2,
+        };
+      }
+
+      // Cho phép chọn xe đang chạy ở lệnh khác hoặc mới trùng 1 phần (tự động bỏ qua lệnh đã có)
+      if (alreadyInSelected.length > 0 || busyInOther.length > 0) {
+        const badges: Array<{ label: string; cls: string }> = [];
+        if (busyInOther.length > 0) {
+          badges.push({
+            label: `Đang chạy ${busyInOther.map((c) => c.cmdCode).join(', ')}`,
+            cls: 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800',
+          });
+        }
+        if (alreadyInSelected.length > 0) {
+          badges.push({
+            label: `Đã có trên ${alreadyInSelected.map((c) => c.cmdCode).join(', ')}`,
+            cls: 'bg-sky-100 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800',
+          });
+        }
+        return {
+          selectable: true,
+          badges,
+          sortOrder: 1,
+        };
+      }
+
+      if (veh.status !== 'Rảnh (Idle)') {
+        return {
+          selectable: true,
+          badges: [
+            {
+              label: 'Đang trong trạm',
+              cls: 'bg-sky-100 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800',
+            },
+          ],
+          sortOrder: 1,
+        };
+      }
+
+      return {
+        selectable: true,
+        badges: [
+          {
+            label: 'Rảnh (Sẵn sàng)',
+            cls: 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
+          },
+        ],
+        sortOrder: 0,
+      };
+    },
+    [activeCmdsByVehicleId]
+  );
 
   // Auto pre-populate when triggered from Command or Vehicle tables
   useEffect(() => {
@@ -47,18 +200,31 @@ export const DispatchWizard: React.FC<DispatchWizardProps> = ({
       setCmdSearch('');
       setVehSearch('');
       setIsSubmitting(false);
+      setErrorMsg(null);
     }
   }, [isOpen, preselectedCommandId, preselectedVehicleId]);
 
   const toggleCommand = (id: string) => {
-    setSelectedCommandIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    setErrorMsg(null);
+    const nextCommands = selectedCommandIds.includes(id)
+      ? selectedCommandIds.filter((item) => item !== id)
+      : [...selectedCommandIds, id];
+    setSelectedCommandIds(nextCommands);
+
+    // Loại bỏ những xe không còn hợp lệ theo tập lệnh vừa thay đổi
+    setSelectedVehicleIds((prevVehs) =>
+      prevVehs.filter((vId) => {
+        const veh = vehicles.find((v) => v.id === vId);
+        return veh ? getVehicleAvailability(veh, nextCommands).selectable : false;
+      })
     );
   };
 
-  const toggleVehicle = (id: string) => {
+  const toggleVehicle = (veh: VehicleCard) => {
+    if (!getVehicleAvailability(veh, selectedCommandIds).selectable) return;
+    setErrorMsg(null);
     setSelectedVehicleIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+      prev.includes(veh.id) ? prev.filter((item) => item !== veh.id) : [...prev, veh.id]
     );
   };
 
@@ -73,14 +239,8 @@ export const DispatchWizard: React.FC<DispatchWizardProps> = ({
     );
   });
 
-  const availableVehicles = vehicles
+  const filteredVehicles = vehicles
     .filter((v) => {
-      // Cho phép chọn cả xe Rảnh và xe Đang trong trạm (1 xe phục vụ nhiều lệnh N-1 / N-N)
-      const isSelectable =
-        v.status === 'Rảnh (Idle)' ||
-        v.status === 'Đang trong trạm (In-Station)' ||
-        v.id === preselectedVehicleId;
-      if (!isSelectable) return false;
       if (!vehSearch.trim()) return true;
       const q = vehSearch.toLowerCase();
       return (
@@ -89,25 +249,42 @@ export const DispatchWizard: React.FC<DispatchWizardProps> = ({
         v.driverName.toLowerCase().includes(q)
       );
     })
-    .sort((a, b) => {
-      const aIdle = a.status === 'Rảnh (Idle)' ? 0 : 1;
-      const bIdle = b.status === 'Rảnh (Idle)' ? 0 : 1;
-      return aIdle - bIdle;
-    });
+    .map((v) => ({
+      veh: v,
+      availability: getVehicleAvailability(v, selectedCommandIds),
+    }))
+    .sort((a, b) => a.availability.sortOrder - b.availability.sortOrder);
 
-  const handleFinish = () => {
+  const handleFinish = async () => {
     if (isSubmitting) return;
     if (selectedCommandIds.length === 0 || selectedVehicleIds.length === 0) {
-      alert('Vui lòng chọn ít nhất 1 Lệnh và 1 Xe.');
+      setErrorMsg('Vui lòng chọn ít nhất 1 Lệnh và 1 Xe.');
       return;
     }
 
+    if (dispatchNotes.trim().length > COMMAND_FIELD_LIMITS.notes) {
+      setErrorMsg(
+        `Ghi chú điều phối vượt quá giới hạn cho phép (tối đa ${COMMAND_FIELD_LIMITS.notes} ký tự).`
+      );
+      return;
+    }
+
+    setErrorMsg(null);
     setIsSubmitting(true);
-    const res = createDispatchOrder(selectedCommandIds, selectedVehicleIds, dispatchNotes);
-    if (res) {
-      soundFx.playScaleCaptureTone();
-      onClose();
-    } else {
+    try {
+      const res = await createDispatchOrder(selectedCommandIds, selectedVehicleIds, dispatchNotes);
+      if (res) {
+        soundFx.playScaleCaptureTone();
+        onClose();
+      }
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { message?: string } }; message?: string };
+      setErrorMsg(
+        apiErr?.response?.data?.message ||
+          apiErr?.message ||
+          'Không thể tạo phiếu điều phối. Vui lòng kiểm tra lại lệnh và phương tiện.'
+      );
+    } finally {
       setIsSubmitting(false);
     }
   };
@@ -211,6 +388,22 @@ export const DispatchWizard: React.FC<DispatchWizardProps> = ({
             <div className="max-h-72 overflow-y-auto space-y-2 pr-1">
               {filteredCommands.map((cmd) => {
                 const isChecked = selectedCommandIds.includes(cmd.id);
+                const activeVehCount = activeVehicleCountByCommandId.get(cmd.id) ?? 0;
+                const statusBadge =
+                  cmd.status === 'Đang chạy'
+                    ? {
+                        label: `Đang chạy • ${activeVehCount} xe`,
+                        cls: 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800',
+                      }
+                    : cmd.status === 'Hoàn thành'
+                      ? {
+                          label: `Hoàn thành • ${activeVehCount} xe`,
+                          cls: 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
+                        }
+                      : {
+                          label: `Chưa kích hoạt • ${activeVehCount} xe`,
+                          cls: 'bg-slate-100 dark:bg-industrial-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-industrial-700',
+                        };
                 return (
                   <div
                     key={cmd.id}
@@ -221,9 +414,9 @@ export const DispatchWizard: React.FC<DispatchWizardProps> = ({
                         : 'border-slate-200 dark:border-industrial-800 bg-white dark:bg-industrial-900 hover:border-slate-300'
                     }`}
                   >
-                    {/* Hàng tiêu đề: Checkbox + Mã lệnh + Nghiệp vụ | Sản lượng */}
+                    {/* Hàng tiêu đề: Checkbox + Mã lệnh + Nghiệp vụ + Trạng thái xe | Sản lượng */}
                     <div className="flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="flex items-center gap-2 min-w-0 flex-wrap">
                         <div
                           className={`w-5 h-5 shrink-0 rounded flex items-center justify-center border transition ${
                             isChecked
@@ -238,6 +431,11 @@ export const DispatchWizard: React.FC<DispatchWizardProps> = ({
                         </span>
                         <span className="px-1.5 py-0.5 text-[10px] font-semibold bg-slate-100 dark:bg-industrial-800 rounded whitespace-nowrap">
                           {cmd.type}
+                        </span>
+                        <span
+                          className={`px-1.5 py-0.5 text-[10px] font-semibold rounded border whitespace-nowrap ${statusBadge.cls}`}
+                        >
+                          {statusBadge.label}
                         </span>
                       </div>
 
@@ -304,45 +502,53 @@ export const DispatchWizard: React.FC<DispatchWizardProps> = ({
             </div>
 
             <div className="max-h-72 overflow-y-auto space-y-2 pr-1">
-              {availableVehicles.length === 0 ? (
+              {filteredVehicles.length === 0 ? (
                 <div className="p-6 text-center text-slate-400 text-xs">
-                  Hiện không có xe rảnh sẵn sàng. Hãy hoàn tất chuyến xe trước hoặc đăng ký xe mới.
+                  Không tìm thấy phương tiện phù hợp. Hãy kiểm tra lại từ khóa tìm kiếm hoặc đăng ký xe mới.
                 </div>
               ) : (
-                availableVehicles.map((veh) => {
+                filteredVehicles.map(({ veh, availability }) => {
                   const isChecked = selectedVehicleIds.includes(veh.id);
+                  const isDisabled = !availability.selectable;
                   return (
                     <div
                       key={veh.id}
-                      onClick={() => toggleVehicle(veh.id)}
-                      className={`p-3 rounded-xl border cursor-pointer transition-all flex items-center gap-3 ${
-                        isChecked
-                          ? 'border-amber-500 bg-amber-50/60 dark:bg-amber-950/40 ring-1 ring-amber-500'
-                          : 'border-slate-200 dark:border-industrial-800 bg-white dark:bg-industrial-900 hover:border-slate-300'
+                      onClick={() => !isDisabled && toggleVehicle(veh)}
+                      className={`p-3 rounded-xl border transition-all flex items-center gap-3 ${
+                        isDisabled
+                          ? 'cursor-not-allowed opacity-60 border-slate-200 dark:border-industrial-800 bg-slate-50 dark:bg-industrial-950/60'
+                          : isChecked
+                            ? 'cursor-pointer border-amber-500 bg-amber-50/60 dark:bg-amber-950/40 ring-1 ring-amber-500'
+                            : 'cursor-pointer border-slate-200 dark:border-industrial-800 bg-white dark:bg-industrial-900 hover:border-slate-300'
                       }`}
                     >
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
                         <div
-                          className={`w-5 h-5 rounded flex items-center justify-center border transition ${
-                            isChecked
-                              ? 'bg-amber-500 border-amber-500 text-white'
-                              : 'border-slate-300 dark:border-industrial-700'
+                          className={`w-5 h-5 shrink-0 rounded flex items-center justify-center border transition ${
+                            isDisabled
+                              ? 'border-slate-300 dark:border-industrial-700 bg-slate-200/70 dark:bg-industrial-800'
+                              : isChecked
+                                ? 'bg-amber-500 border-amber-500 text-white'
+                                : 'border-slate-300 dark:border-industrial-700'
                           }`}
                         >
-                          {isChecked && <Check className="w-3.5 h-3.5" />}
+                          {isChecked && !isDisabled && <Check className="w-3.5 h-3.5" />}
                         </div>
-                        <div>
-                          <div className="flex items-center gap-2">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-mono font-black text-sm text-industrial-900 dark:text-white bg-slate-100 dark:bg-industrial-800 px-2 py-0.5 rounded">
                               {veh.plateNumber}
                             </span>
-                            {veh.status !== 'Rảnh (Idle)' && (
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                                Đang chạy lệnh khác
+                            {availability.badges.map((b) => (
+                              <span
+                                key={b.label}
+                                className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${b.cls}`}
+                              >
+                                {b.label}
                               </span>
-                            )}
+                            ))}
                           </div>
-                          <div className="text-xs text-slate-600 dark:text-slate-400 mt-1">
+                          <div className="text-xs text-slate-600 dark:text-slate-400 mt-1 truncate">
                             Lái xe: <span className="font-medium text-slate-800 dark:text-slate-200">{veh.driverName}</span> ({veh.driverPhone || '---'})
                           </div>
                         </div>
@@ -414,17 +620,32 @@ export const DispatchWizard: React.FC<DispatchWizardProps> = ({
 
             {/* Notes */}
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">
-                Ghi Chú Điều Phối / Cổng Làn Ưu Tiên
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                  Ghi Chú Điều Phối / Cổng Làn Ưu Tiên
+                </label>
+                <LengthCounter currentLength={dispatchNotes.length} maxLength={COMMAND_FIELD_LIMITS.notes} />
+              </div>
               <textarea
                 rows={2}
+                maxLength={COMMAND_FIELD_LIMITS.notes}
                 value={dispatchNotes}
-                onChange={(e) => setDispatchNotes(e.target.value)}
-                placeholder="Cho phép vào qua Cổng 1, bốc hàng khu B..."
+                onChange={(e) => {
+                  setErrorMsg(null);
+                  setDispatchNotes(e.target.value);
+                }}
+                placeholder="VD: Làn 1 - Cổng A"
                 className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none"
               />
+              <LengthLimitHint currentLength={dispatchNotes.length} maxLength={COMMAND_FIELD_LIMITS.notes} />
             </div>
+          </div>
+        )}
+
+        {errorMsg && (
+          <div className="flex items-start gap-2 px-3 py-2.5 rounded-lg border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-xs text-rose-700 dark:text-rose-300">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>{errorMsg}</span>
           </div>
         )}
 
@@ -433,7 +654,10 @@ export const DispatchWizard: React.FC<DispatchWizardProps> = ({
           {step > 1 ? (
             <button
               type="button"
-              onClick={() => setStep((s) => (s - 1) as 1 | 2)}
+              onClick={() => {
+                setErrorMsg(null);
+                setStep((s) => (s - 1) as 1 | 2);
+              }}
               className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-lg border border-slate-300 dark:border-industrial-700 hover:bg-slate-100 dark:hover:bg-industrial-800 transition"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
@@ -450,7 +674,10 @@ export const DispatchWizard: React.FC<DispatchWizardProps> = ({
                 (step === 1 && selectedCommandIds.length === 0) ||
                 (step === 2 && selectedVehicleIds.length === 0)
               }
-              onClick={() => setStep((s) => (s + 1) as 2 | 3)}
+              onClick={() => {
+                setErrorMsg(null);
+                setStep((s) => (s + 1) as 2 | 3);
+              }}
               className="flex items-center gap-1.5 px-5 py-2 text-xs font-bold text-white bg-amber-600 hover:bg-amber-500 active:scale-95 rounded-lg shadow transition disabled:opacity-50"
             >
               <span>Tiếp Theo: {step === 1 ? 'Chọn Xe' : 'Xác Nhận'}</span>
@@ -464,7 +691,7 @@ export const DispatchWizard: React.FC<DispatchWizardProps> = ({
               className="flex items-center gap-1.5 px-6 py-2.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 active:scale-95 rounded-lg shadow-md transition disabled:opacity-50"
             >
               <CheckCircle2 className="w-4 h-4" />
-              <span>Hoàn Tất Ghép & Cấp Lốt Ra Vào</span>
+              <span>{isSubmitting ? 'Đang xử lý ghép lệnh...' : 'Hoàn Tất Ghép & Cấp Lốt Ra Vào'}</span>
             </button>
           )}
         </div>

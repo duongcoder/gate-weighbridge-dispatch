@@ -46,6 +46,11 @@ const ORDER_STATUS_LABELS: Record<string, string> = {
   COMPLETED: 'Hoàn thành',
 };
 
+const ORDER_STATUS_SUMMARY_SUFFIX: Record<string, string> = {
+  ACTIVE: 'Đang chạy',
+  COMPLETED: 'Đã hoàn thành',
+};
+
 interface DispatchKanbanProps {
   onOpenWizard: () => void;
   onOpenWeighing: (trip: OrderTrip) => void;
@@ -209,9 +214,11 @@ export const DispatchKanban: React.FC<DispatchKanbanProps> = ({
           </div>
 
           <span className="text-xs px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 font-bold">
-            {statusFilter === 'ACTIVE'
-              ? `${visibleTripsCount} xe đang vận hành (${filteredOrders.length} lệnh Đang chạy)`
-              : `${visibleTripsCount} xe đã hoàn thành (${filteredOrders.length} lệnh đã hoàn thành)`}
+            {`${visibleTripsCount} xe (${filteredOrders.length} lệnh)${
+              ORDER_STATUS_SUMMARY_SUFFIX[statusFilter] || ORDER_STATUS_LABELS[statusFilter]
+                ? ` ${ORDER_STATUS_SUMMARY_SUFFIX[statusFilter] || ORDER_STATUS_LABELS[statusFilter]}`
+                : ''
+            }`}
           </span>
         </div>
 

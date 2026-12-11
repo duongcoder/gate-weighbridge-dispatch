@@ -133,6 +133,34 @@ export const EditDispatchModal: React.FC<EditDispatchModalProps> = ({
     [commands]
   );
 
+  // Danh sách mã lệnh khác đang chạy theo từng xe để hiển thị rõ khi bổ sung
+  const activeOtherCmdCodesByVeh = useMemo(() => {
+    const map = new Map<string, string[]>();
+    const activeOrderById = new Map(
+      orders.filter((o) => o.status === 'ACTIVE' && o.id !== order?.id).map((o) => [o.id, o])
+    );
+    const cmdById = new Map(commands.map((c) => [c.id, c]));
+
+    trips.forEach((t) => {
+      if (t.step === 'COMPLETED' || t.isHistoricalRound === true) return;
+      const ord = activeOrderById.get(t.orderId);
+      if (!ord) return;
+      const vKey = String(t.vehicleId ?? '').trim();
+      if (!vKey) return;
+      let list = map.get(vKey);
+      if (!list) {
+        list = [];
+        map.set(vKey, list);
+      }
+      ord.commandIds.forEach((cId) => {
+        const codeText = cmdById.get(cId)?.code || `CMD-${cId}`;
+        if (!list!.includes(codeText)) list!.push(codeText);
+      });
+    });
+
+    return map;
+  }, [orders, trips, commands, order?.id]);
+
   if (!order || !primaryCmd) return null;
 
   const actualWeighedKg = Math.max(order.weighedTons ?? 0, primaryCmd.completedWeight ?? 0);
@@ -599,11 +627,14 @@ export const EditDispatchModal: React.FC<EditDispatchModalProps> = ({
                           <span className="font-mono font-black text-xs text-industrial-900 dark:text-white">
                             {veh.plateNumber}
                           </span>
-                          {veh.status !== 'Rảnh (Idle)' && (
-                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                              Đang chạy lệnh khác
-                            </span>
-                          )}
+                          {veh.status !== 'Rảnh (Idle)' && (() => {
+                            const otherCodes = activeOtherCmdCodesByVeh.get(String(veh.id)) ?? [];
+                            return (
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                                {otherCodes.length > 0 ? `Đang chạy ${otherCodes.join(', ')}` : 'Đang trong trạm'}
+                              </span>
+                            );
+                          })()}
                           {isAdded && (
                             <CheckCircle2 className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 ml-auto shrink-0" />
                           )}
