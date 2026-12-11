@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { 
   reportApi, 
   ReportFilter, 
@@ -24,58 +24,9 @@ import {
   FileText
 } from 'lucide-react';
 import { formatWeightKg } from '../../utils/formatters';
-import { TripTimelineStep } from '../../types';
 import { ReportTicketDetailModal } from './ReportTicketDetailModal';
-import { TripTimelineStepper } from '../dispatch/TripTimelineStepper';
-import {
-  WarehouseScanHistoryModal,
-  WarehouseScanHistoryContext,
-} from '../dispatch/WarehouseScanHistoryModal';
 import { DateInputVN } from '../common/DateInputVN';
 import { usePolling, DEFAULT_POLL_INTERVAL_MS } from '../../hooks/usePolling';
-
-function buildReportFallbackSteps(item: WeighingReportItem): TripTimelineStep[] {
-  const hasWeigh1 = item.khoiLuongGross > 0;
-  const hasWeigh2 = item.khoiLuongTare > 0 || item.khoiLuongNet > 0;
-  const completed = [hasWeigh1, false, false, hasWeigh2];
-  let highestIdx = -1;
-  for (let i = completed.length - 1; i >= 0; i--) {
-    if (completed[i]) {
-      highestIdx = i;
-      break;
-    }
-  }
-  const currentIdx = !hasWeigh2 && highestIdx < 3 ? highestIdx + 1 : -1;
-  const statusOf = (idx: number): TripTimelineStep['status'] =>
-    completed[idx] ? 'COMPLETED' : idx === currentIdx ? 'CURRENT' : 'PENDING';
-
-  return [
-    {
-      stepCode: 'WEIGH_1',
-      stepNumber: 1,
-      label: 'Vào cổng & Cân lần 1',
-      status: statusOf(0),
-      timestamp: item.ngayGioCan,
-      locationOrReaderName: hasWeigh1 ? 'Bàn cân điện tử' : undefined,
-      valueText: hasWeigh1 ? formatWeightKg(item.khoiLuongGross) : undefined,
-      ticketNo: item.soPhieu,
-    },
-    { stepCode: 'WAREHOUSE_IN', stepNumber: 2, label: 'Vào kho', status: statusOf(1), ticketNo: item.soPhieu },
-    { stepCode: 'WAREHOUSE_OUT', stepNumber: 3, label: 'Ra kho', status: statusOf(2), ticketNo: item.soPhieu },
-    {
-      stepCode: 'WEIGH_2',
-      stepNumber: 4,
-      label: 'Cân lần 2 & Ra cổng',
-      status: statusOf(3),
-      timestamp: hasWeigh2 ? item.ngayGioCan : undefined,
-      locationOrReaderName: hasWeigh2 ? 'Bàn cân điện tử' : undefined,
-      valueText: hasWeigh2
-        ? `${formatWeightKg(item.khoiLuongTare)} · Hàng ${formatWeightKg(item.khoiLuongNet)}`
-        : undefined,
-      ticketNo: item.soPhieu,
-    },
-  ];
-}
 
 function toLocalIsoDate(d: Date): string {
   const y = d.getFullYear();
@@ -121,29 +72,6 @@ export const ReportsView: React.FC = () => {
   const liveSelectedTicket = selectedTicket
     ? summary.items.find((x) => x.soPhieu === selectedTicket.soPhieu) || selectedTicket
     : null;
-
-  // Selected item for Warehouse QR Scan History Modal
-  const [warehouseLogsState, setWarehouseLogsState] = useState<{
-    soPhieu: string;
-    fallbackItem: WeighingReportItem;
-    focusStepCode: 'WAREHOUSE_IN' | 'WAREHOUSE_OUT';
-  } | null>(null);
-
-  const liveWarehouseItem = warehouseLogsState
-    ? summary.items.find((x) => x.soPhieu === warehouseLogsState.soPhieu) || warehouseLogsState.fallbackItem
-    : null;
-
-  const warehouseModalContext = useMemo<WarehouseScanHistoryContext | null>(() => {
-    if (!liveWarehouseItem) return null;
-    return {
-      plateNumber: liveWarehouseItem.bienSoXe,
-      driverName: liveWarehouseItem.driverName?.trim() || liveWarehouseItem.laiXe,
-      material: liveWarehouseItem.hangHoa,
-      weighTicketNo: liveWarehouseItem.soPhieu,
-      commandDepot: liveWarehouseItem.commandDepot,
-      warehouseScanLogs: liveWarehouseItem.warehouseScanLogs,
-    };
-  }, [liveWarehouseItem]);
 
   // Fetch report data (silent = true → tải ngầm, không bật spinner)
   const fetchReport = useCallback(async (silent = false) => {
@@ -613,13 +541,12 @@ export const ReportsView: React.FC = () => {
                 <th className="py-2.5 px-3 min-w-[90px] text-right text-emerald-600 dark:text-emerald-400 whitespace-nowrap">Hàng</th>
                 <th className="py-2.5 px-3 min-w-[110px] whitespace-nowrap">Cân Viên</th>
                 <th className="py-2.5 px-3 text-center w-20 min-w-[80px] whitespace-nowrap print:hidden">Thao Tác</th>
-                <th className="py-2.5 px-3 text-center w-[180px] min-w-[175px] whitespace-nowrap print:hidden">Tiến Trình</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-industrial-800/80">
               {summary.items.length === 0 ? (
                 <tr>
-                  <td colSpan={14} className="py-12 text-center text-slate-400">
+                  <td colSpan={13} className="py-12 text-center text-slate-400">
                     <FileText className="w-8 h-8 mx-auto mb-2 text-slate-300 dark:text-industrial-700" />
                     Không tìm thấy dữ liệu cân nào trong khoảng thời gian đã chọn.
                   </td>
@@ -681,20 +608,6 @@ export const ReportsView: React.FC = () => {
                           <Eye className="w-4 h-4" />
                         </button>
                       </div>
-                    </td>
-                    <td className="py-2 px-2.5 align-middle w-[180px] min-w-[175px] text-center whitespace-nowrap print:hidden">
-                      <TripTimelineStepper
-                        steps={it.steps && it.steps.length === 4 ? it.steps : buildReportFallbackSteps(it)}
-                        warehouseScanLogs={it.warehouseScanLogs}
-                        commandDepot={it.commandDepot}
-                        onOpenWarehouseLogs={(focusStepCode) =>
-                          setWarehouseLogsState({
-                            soPhieu: it.soPhieu,
-                            fallbackItem: it,
-                            focusStepCode,
-                          })
-                        }
-                      />
                     </td>
                   </tr>
                 ))
@@ -776,16 +689,6 @@ export const ReportsView: React.FC = () => {
         key={liveSelectedTicket?.soPhieu ?? 'closed'}
         ticket={liveSelectedTicket}
         onClose={() => setSelectedTicket(null)}
-      />
-
-      {/* =========================================================================
-          5. WAREHOUSE QR SCAN HISTORY MODAL (Lịch sử quét QR vào/ra kho)
-          ========================================================================= */}
-      <WarehouseScanHistoryModal
-        isOpen={!!warehouseLogsState}
-        onClose={() => setWarehouseLogsState(null)}
-        context={warehouseModalContext}
-        focusStepCode={warehouseLogsState?.focusStepCode}
       />
     </div>
   );

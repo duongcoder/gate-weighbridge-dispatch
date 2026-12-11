@@ -1,24 +1,20 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useStore, getActiveDispatchSummary } from '../../store/dispatchStore';
+import { useStore } from '../../store/dispatchStore';
 import { useAuthStore } from '../../store/authStore';
-import { 
-  Truck, 
-  BarChart3,
-  FileText, 
-  CreditCard, 
-  Share2, 
-  Search, 
-  Sun, 
-  Moon, 
-  Clock, 
-  Zap, 
+import {
+  Truck,
+  Search,
+  Sun,
+  Moon,
+  Clock,
+  Zap,
   RotateCcw,
-  ScanLine,
   ChevronDown,
   LogIn,
   LogOut,
   Users,
   Settings,
+  Menu,
 } from 'lucide-react';
 import { Authorize } from '../common/Authorize';
 
@@ -26,6 +22,7 @@ interface TopbarProps {
   onOpenQuickCheckin: () => void;
   onOpenPermissionMatrix: () => void;
   onOpenUserManagement: () => void;
+  onOpenMobileSidebar: () => void;
   onOpenLogin: () => void;
 }
 
@@ -33,36 +30,29 @@ export const Topbar: React.FC<TopbarProps> = ({
   onOpenQuickCheckin,
   onOpenPermissionMatrix,
   onOpenUserManagement,
+  onOpenMobileSidebar,
   onOpenLogin,
 }) => {
-  const { 
-    activeTab, 
-    setActiveTab, 
-    searchQuery, 
-    setSearchQuery, 
-    darkMode, 
-    toggleDarkMode, 
+  const {
+    searchQuery,
+    setSearchQuery,
+    darkMode,
+    toggleDarkMode,
     resetAllData,
-    commands,
-    vehicles,
-    orders,
-    trips
   } = useStore();
 
-  const { 
-    currentUser, 
-    currentRole, 
+  const {
+    currentUser,
+    currentRole,
     liveUserSession,
-    hasPermission,
     isAuthenticated,
-    logout
+    logout,
   } = useAuthStore();
 
   const [currentTime, setCurrentTime] = useState(new Date());
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  // Close dropdown on click outside
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
@@ -73,7 +63,6 @@ export const Topbar: React.FC<TopbarProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Real-time clock
   useEffect(() => {
     const timer = setInterval(() => {
       setCurrentTime(new Date());
@@ -81,28 +70,25 @@ export const Topbar: React.FC<TopbarProps> = ({
     return () => clearInterval(timer);
   }, []);
 
-  // Số XE đang vận hành — dùng chung logic với bảng Điều Phối Ghép Lệnh để 2 bộ đếm luôn khớp 100%
-  const { activeTripsCount } = getActiveDispatchSummary(orders, trips);
-
-  // Admin status check (Admin / VaiTroId=1 / VaiTroId=2)
-  const isAdmin = currentUser.VaiTroId === 'ROLE_ADMIN' || 
-                  liveUserSession?.vaiTroId === 1 || 
-                  liveUserSession?.vaiTroId === 2 || 
-                  currentUser.TenDangNhap?.toLowerCase() === 'admin';
-
-  // Permissions (Admin unlocks 100% of tabs)
-  const canViewCommands = isAdmin || hasPermission('Frm_Command', 'xem');
-  const canViewVehicles = isAdmin || hasPermission('Frm_CardVehicle', 'xem');
-  const canViewDispatch = isAdmin || hasPermission('Frm_DispatchOrder', 'xem');
-  const canViewReports = isAdmin || hasPermission('Frm_Reports', 'baoCao') || hasPermission('Frm_Reports', 'xem') || hasPermission('Frm_WeighingTicket', 'baoCao');
+  const isAdmin =
+    currentUser.VaiTroId === 'ROLE_ADMIN' ||
+    liveUserSession?.vaiTroId === 1 ||
+    liveUserSession?.vaiTroId === 2 ||
+    currentUser.TenDangNhap?.toLowerCase() === 'admin';
 
   const roleBadgeColors: Record<string, string> = {
-    ROLE_ADMIN: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800',
-    ROLE_MANAGER: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300 border-indigo-300 dark:border-indigo-800',
-    ROLE_SALES: 'bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300 border-purple-300 dark:border-purple-800',
-    ROLE_STATION_HEAD: 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300 border-sky-300 dark:border-sky-800',
-    ROLE_ACCOUNTANT: 'bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300 border-teal-300 dark:border-teal-800',
-    ROLE_SCALE: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border-amber-300 dark:border-amber-800',
+    ROLE_ADMIN:
+      'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800',
+    ROLE_MANAGER:
+      'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300 border-indigo-300 dark:border-indigo-800',
+    ROLE_SALES:
+      'bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300 border-purple-300 dark:border-purple-800',
+    ROLE_STATION_HEAD:
+      'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300 border-sky-300 dark:border-sky-800',
+    ROLE_ACCOUNTANT:
+      'bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300 border-teal-300 dark:border-teal-800',
+    ROLE_SCALE:
+      'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border-amber-300 dark:border-amber-800',
   };
 
   const handleLogout = () => {
@@ -115,17 +101,27 @@ export const Topbar: React.FC<TopbarProps> = ({
     <header className="sticky top-0 z-40 bg-white/95 dark:bg-industrial-900/95 backdrop-blur border-b border-slate-200 dark:border-industrial-800 shadow-sm transition-colors">
       <div className="w-full max-w-none px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16 gap-3">
-          {/* Station Title & Minimalist Status Dot */}
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center text-white shadow-md shadow-amber-500/20 ring-2 ring-amber-400/30 shrink-0">
+          {/* Left: Mobile Drawer Toggle + Station Title & SQL Status Dot */}
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 shrink-0">
+            <button
+              type="button"
+              onClick={onOpenMobileSidebar}
+              className="lg:hidden p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-industrial-800 transition"
+              title="Mở menu điều hướng"
+              aria-label="Mở menu điều hướng"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center text-white shadow-md shadow-amber-500/20 ring-2 ring-amber-400/30 shrink-0">
               <Truck className="w-5 h-5" />
             </div>
-            <div className="flex items-center gap-2.5">
-              <h1 className="text-base sm:text-lg font-black tracking-tight text-industrial-900 dark:text-white uppercase">
-                GIÁM SÁT & KIỂM SOÁT TRẠM CÂN
+
+            <div className="flex items-center gap-2 min-w-0">
+              <h1 className="text-sm sm:text-base lg:text-lg font-black tracking-tight text-industrial-900 dark:text-white uppercase truncate">
+                GIÁM SÁT &amp; KIỂM SOÁT TRẠM CÂN
               </h1>
-              
-              {/* Minimalist Status Signal Indicator Dot */}
+
               {isAuthenticated ? (
                 <span
                   className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse ring-4 ring-emerald-500/20 shrink-0 cursor-default"
@@ -142,23 +138,50 @@ export const Topbar: React.FC<TopbarProps> = ({
             </div>
           </div>
 
-          {/* Right Header Actions */}
-          <div className="flex items-center gap-2 sm:gap-3">
-            {/* Real-time Clock */}
+          {/* Center: Compact Global Search Bar */}
+          <div className="hidden md:flex flex-1 max-w-md lg:max-w-lg mx-2">
+            <div className="relative w-full">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Tìm biển số xe, lái xe, số lệnh..."
+                className="w-full pl-9 pr-8 py-1.5 text-xs sm:text-sm rounded-lg bg-slate-50 dark:bg-industrial-950 border border-slate-200 dark:border-industrial-800 text-industrial-900 dark:text-industrial-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500/50"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold"
+                  aria-label="Xóa từ khóa tìm kiếm"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Right Header Actions: Clock, Account, Quick Checkin, Dark Mode, Refresh */}
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <div className="hidden xl:flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono font-medium rounded-lg bg-slate-100 dark:bg-industrial-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-industrial-700">
               <Clock className="w-3.5 h-3.5 text-slate-400" />
               <span>
-                {currentTime.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                {currentTime.toLocaleTimeString('vi-VN', {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  second: '2-digit',
+                })}
               </span>
             </div>
 
-            {/* User Profile Dropdown Trigger (100% Real Account) */}
+            {/* User Profile Dropdown */}
             <div className="relative" ref={dropdownRef}>
               {isAuthenticated ? (
                 <button
                   type="button"
                   onClick={() => setUserDropdownOpen(!userDropdownOpen)}
-                  className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-industrial-800 dark:hover:bg-industrial-700 border border-slate-200 dark:border-industrial-700 transition shadow-xs"
+                  className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-industrial-800 dark:hover:bg-industrial-700 border border-slate-200 dark:border-industrial-700 transition shadow-xs"
                   title="Tài khoản đang đăng nhập / Menu hệ thống"
                 >
                   <div className="w-7 h-7 rounded-full bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold text-xs ring-1 ring-amber-500/30">
@@ -167,10 +190,18 @@ export const Topbar: React.FC<TopbarProps> = ({
                   <div className="hidden sm:block text-left">
                     <div className="text-xs font-bold text-slate-800 dark:text-slate-100 leading-tight flex items-center gap-1.5">
                       <span>{currentUser.HoTen}</span>
-                      <span className="w-2 h-2 rounded-full bg-emerald-500" title="Đã kết nối SQL Server Live" />
+                      <span
+                        className="w-2 h-2 rounded-full bg-emerald-500"
+                        title="Đã kết nối SQL Server Live"
+                      />
                     </div>
                     <div className="flex items-center gap-1 mt-0.5">
-                      <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded border ${roleBadgeColors[currentUser.VaiTroId] || 'bg-slate-100 text-slate-700'}`}>
+                      <span
+                        className={`text-[10px] font-bold px-1.5 py-0.2 rounded border ${
+                          roleBadgeColors[currentUser.VaiTroId] ||
+                          'bg-slate-100 text-slate-700'
+                        }`}
+                      >
                         {currentRole?.TenVaiTro}
                       </span>
                     </div>
@@ -188,23 +219,22 @@ export const Topbar: React.FC<TopbarProps> = ({
                 </button>
               )}
 
-              {/* User Dropdown Menu (Chỉ chứa tài khoản thực & công cụ quản trị) */}
               {userDropdownOpen && isAuthenticated && (
                 <div className="absolute right-0 mt-2 w-72 bg-white dark:bg-industrial-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-industrial-700 py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100">
-                  {/* Account Header Information */}
                   <div className="px-4 py-3 border-b border-slate-100 dark:border-industrial-800">
                     <div className="text-sm font-black text-slate-800 dark:text-white">
                       {currentUser.HoTen}
                     </div>
                     <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      Tên đăng nhập: <span className="font-mono font-semibold text-slate-700 dark:text-slate-200">@{currentUser.TenDangNhap}</span>
+                      Tên đăng nhập:{' '}
+                      <span className="font-mono font-semibold text-slate-700 dark:text-slate-200">
+                        @{currentUser.TenDangNhap}
+                      </span>
                     </div>
                   </div>
 
-                  {/* Actions Section */}
-                  <div className="px-2 py-2 space-y-1">
-                    {/* 👥 Quản Lý Tài Khoản (Admin only) */}
-                    {isAdmin && (
+                  {isAdmin && (
+                    <div className="px-2 py-2 space-y-1">
                       <button
                         type="button"
                         onClick={() => {
@@ -214,12 +244,9 @@ export const Topbar: React.FC<TopbarProps> = ({
                         className="w-full text-left px-3 py-2 text-xs font-semibold rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/80 transition flex items-center gap-2.5"
                       >
                         <Users className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                        <span>👥 Quản Lý Tài Khoản</span>
+                        <span>Quản Lý Tài Khoản</span>
                       </button>
-                    )}
 
-                    {/* ⚙ Phân Quyền (Admin only) */}
-                    {isAdmin && (
                       <button
                         type="button"
                         onClick={() => {
@@ -229,12 +256,11 @@ export const Topbar: React.FC<TopbarProps> = ({
                         className="w-full text-left px-3 py-2 text-xs font-semibold rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/80 transition flex items-center gap-2.5"
                       >
                         <Settings className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                        <span>⚙ Phân Quyền</span>
+                        <span>Phân Quyền</span>
                       </button>
-                    )}
-                  </div>
+                    </div>
+                  )}
 
-                  {/* 🚪 Đăng Xuất Viền Đỏ ở dưới đáy dropdown */}
                   <div className="px-2 pt-2 pb-1.5 border-t border-slate-100 dark:border-industrial-800">
                     <button
                       type="button"
@@ -242,14 +268,14 @@ export const Topbar: React.FC<TopbarProps> = ({
                       className="w-full py-2 px-3 text-xs font-bold rounded-xl border border-rose-400 dark:border-rose-700 bg-rose-50/80 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 dark:text-rose-300 transition flex items-center justify-center gap-2 shadow-xs"
                     >
                       <LogOut className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
-                      <span>🚪 Đăng Xuất</span>
+                      <span>Đăng Xuất</span>
                     </button>
                   </div>
                 </div>
               )}
             </div>
 
-            {/* Quick Check-in Button */}
+            {/* Quick Check-in */}
             <Authorize form="Frm_QuickCheckin" action="them" fallback={null}>
               <button
                 type="button"
@@ -257,7 +283,7 @@ export const Topbar: React.FC<TopbarProps> = ({
                 className="flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-bold rounded-lg bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-white shadow-md shadow-amber-600/20 active:scale-95 transition shrink-0"
               >
                 <Zap className="w-4 h-4 fill-white" />
-                <span>Khai Báo Nhanh</span>
+                <span className="hidden sm:inline">Khai Báo Nhanh</span>
               </button>
             </Authorize>
 
@@ -268,110 +294,43 @@ export const Topbar: React.FC<TopbarProps> = ({
               className="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-industrial-800 transition"
               title={darkMode ? 'Chuyển giao diện Sáng' : 'Chuyển giao diện Tối'}
             >
-              {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
+              {darkMode ? (
+                <Sun className="w-4 h-4 text-amber-400" />
+              ) : (
+                <Moon className="w-4 h-4 text-slate-600" />
+              )}
             </button>
 
-            {/* Reset mock data */}
+            {/* Reset / Refresh Data */}
             <button
               type="button"
               onClick={() => {
-                if (window.confirm('Khôi phục toàn bộ dữ liệu mẫu ban đầu? Các thay đổi thử nghiệm sẽ được làm mới.')) {
+                if (
+                  window.confirm(
+                    'Khôi phục toàn bộ dữ liệu mẫu ban đầu? Các thay đổi thử nghiệm sẽ được làm mới.'
+                  )
+                ) {
                   resetAllData();
                 }
               }}
               className="p-2 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-industrial-800 transition hidden sm:block"
-              title="Khôi phục dữ liệu mẫu ban đầu"
+              title="Làm mới / Khôi phục dữ liệu"
             >
               <RotateCcw className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        {/* Bottom Bar: Search + Main Navigation Tabs (Protected by RBAC) */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between pb-3 pt-1.5 gap-3">
-          {/* Main 3 Tabs Switcher */}
-          <nav className="hidden md:flex items-center p-1 bg-slate-100 dark:bg-industrial-950 rounded-xl border border-slate-200 dark:border-industrial-800">
-            {canViewCommands && (
-              <button
-                type="button"
-                onClick={() => setActiveTab('COMMANDS')}
-                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all ${
-                  activeTab === 'COMMANDS'
-                    ? 'bg-white dark:bg-industrial-800 text-amber-600 dark:text-amber-400 shadow-sm'
-                    : 'text-slate-600 dark:text-industrial-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                <FileText className="w-4 h-4" />
-                <span>QUẢN LÝ LỆNH</span>
-                <span className="ml-1 text-[11px] px-1.5 py-0.2 rounded-full bg-slate-200 dark:bg-industrial-700 font-mono">
-                  {commands.length}
-                </span>
-              </button>
-            )}
-
-            {canViewVehicles && (
-              <button
-                type="button"
-                onClick={() => setActiveTab('VEHICLES')}
-                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all ${
-                  activeTab === 'VEHICLES'
-                    ? 'bg-white dark:bg-industrial-800 text-amber-600 dark:text-amber-400 shadow-sm'
-                    : 'text-slate-600 dark:text-industrial-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                <Truck className="w-4 h-4" />
-                <span>PHƯƠNG TIỆN</span>
-                <span className="ml-1 text-[11px] px-1.5 py-0.2 rounded-full bg-slate-200 dark:bg-industrial-700 font-mono">
-                  {vehicles.length}
-                </span>
-              </button>
-            )}
-
-            {canViewDispatch && (
-              <button
-                type="button"
-                onClick={() => setActiveTab('DISPATCH')}
-                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all relative ${
-                  activeTab === 'DISPATCH'
-                    ? 'bg-white dark:bg-industrial-800 text-amber-600 dark:text-amber-400 shadow-sm'
-                    : 'text-slate-600 dark:text-industrial-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                <Share2 className="w-4 h-4" />
-                <span>ĐIỀU PHỐI GHÉP LỆNH</span>
-                {activeTripsCount > 0 && (
-                  <span className="ml-1 text-[11px] px-1.5 py-0.2 rounded-full bg-amber-500 text-white font-mono font-bold animate-pulse">
-                    {activeTripsCount} Xe
-                  </span>
-                )}
-              </button>
-            )}
-
-            {canViewReports && (
-              <button
-                type="button"
-                onClick={() => setActiveTab('REPORT')}
-                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all ${
-                  activeTab === 'REPORT'
-                    ? 'bg-white dark:bg-industrial-800 text-amber-600 dark:text-amber-400 shadow-sm'
-                    : 'text-slate-600 dark:text-industrial-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                <BarChart3 className="w-4 h-4" />
-                <span>BÁO CÁO</span>
-              </button>
-            )}
-          </nav>
-
-          {/* Quick Search Bar */}
-          <div className="relative flex-1 sm:max-w-xs md:max-w-md xl:max-w-lg">
+        {/* Mobile-only Search Bar (< md) */}
+        <div className="md:hidden pb-2.5">
+          <div className="relative w-full">
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Tìm biển số xe, lái xe, số lệnh..."
-              className="w-full pl-9 pr-8 py-1.5 text-xs sm:text-sm rounded-lg bg-slate-50 dark:bg-industrial-950 border border-slate-200 dark:border-industrial-800 text-industrial-900 dark:text-industrial-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500/50"
+              className="w-full pl-9 pr-8 py-1.5 text-xs rounded-lg bg-slate-50 dark:bg-industrial-950 border border-slate-200 dark:border-industrial-800 text-industrial-900 dark:text-industrial-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500/50"
             />
             {searchQuery && (
               <button

@@ -7,6 +7,7 @@ import { Command, VehicleCard, OrderTrip } from './types';
 
 // Layout & Navigation
 import { Topbar } from './components/layout/Topbar';
+import { Sidebar } from './components/layout/Sidebar';
 import { MobileBottomNav } from './components/layout/MobileBottomNav';
 
 // Tab 1: Commands
@@ -63,6 +64,26 @@ export function App() {
   const [quickCheckinOpen, setQuickCheckinOpen] = useState(false);
   const [permissionMatrixOpen, setPermissionMatrixOpen] = useState(false);
   const [userManagementOpen, setUserManagementOpen] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('gw_sidebar_collapsed_v1') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const handleToggleSidebar = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('gw_sidebar_collapsed_v1', String(next));
+      } catch {
+        /* ignore storage quota errors */
+      }
+      return next;
+    });
+  };
 
   // Real Database Authentication Modals
   const [loginModalOpen, setLoginModalOpen] = useState(false);
@@ -201,12 +222,13 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen bg-industrial-50 dark:bg-industrial-950 text-industrial-900 dark:text-industrial-50 pb-20 sm:pb-12 transition-colors">
-      {/* 1. Global Station Header & Tab Switcher */}
+    <div className="min-h-screen flex flex-col bg-industrial-50 dark:bg-industrial-950 text-industrial-900 dark:text-industrial-50 transition-colors">
+      {/* 1. Streamlined Top Header with Global Search */}
       <Topbar
         onOpenQuickCheckin={() => setQuickCheckinOpen(true)}
         onOpenPermissionMatrix={() => setPermissionMatrixOpen(true)}
         onOpenUserManagement={() => setUserManagementOpen(true)}
+        onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
         onOpenLogin={() => setLoginModalOpen(true)}
       />
 
@@ -225,8 +247,19 @@ export function App() {
         </div>
       )}
 
-      {/* 4. Main Body Content Area — Full-width 100% */}
-      <main className="w-full max-w-none px-4 sm:px-6 lg:px-8 py-6">
+      {/* 4. Body Shell: Collapsible Left Taskbar + Fluid Full-Width Content Area */}
+      <div className="flex flex-1 min-w-0">
+        <Sidebar
+          collapsed={sidebarCollapsed}
+          onToggleCollapse={handleToggleSidebar}
+          mobileOpen={mobileSidebarOpen}
+          onCloseMobile={() => setMobileSidebarOpen(false)}
+          onOpenUserManagement={() => setUserManagementOpen(true)}
+          onOpenPermissionMatrix={() => setPermissionMatrixOpen(true)}
+          onOpenLogin={() => setLoginModalOpen(true)}
+        />
+
+        <main className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-5 pb-20 sm:pb-8">
         {!isAuthenticated ? (
           <div className="py-20 text-center space-y-4">
             <div className="w-16 h-16 rounded-2xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto text-2xl font-bold">
@@ -318,7 +351,8 @@ export function App() {
             )}
           </>
         )}
-      </main>
+        </main>
+      </div>
 
       {/* 5. Mobile Bottom Navigation Dock */}
       <MobileBottomNav
