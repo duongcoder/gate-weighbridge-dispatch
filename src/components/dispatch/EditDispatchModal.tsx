@@ -14,6 +14,8 @@ import { useStore } from '../../store/dispatchStore';
 import { Modal } from '../common/Modal';
 import { ComboboxInput } from '../common/ComboboxInput';
 import { SelectDropdown } from '../common/SelectDropdown';
+import { LengthCounter, LengthLimitHint } from '../common/LengthCounter';
+import { COMMAND_FIELD_LIMITS, validateCommandFieldsLength } from '../../constants/commandConstraints';
 import { formatWeightKg } from '../../utils/formatters';
 
 interface EditDispatchModalProps {
@@ -215,6 +217,19 @@ export const EditDispatchModal: React.FC<EditDispatchModalProps> = ({
       return;
     }
 
+    const lengthErr = validateCommandFieldsLength({
+      code: trimmedCode,
+      customer: trimmedCustomer,
+      seller,
+      depot,
+      material: trimmedMaterial,
+      notes,
+    });
+    if (lengthErr) {
+      setErrorMsg(lengthErr);
+      return;
+    }
+
     if (totalSelectedCount === 0) {
       setErrorMsg('Lệnh điều phối phải có ít nhất 1 phương tiện.');
       return;
@@ -308,17 +323,22 @@ export const EditDispatchModal: React.FC<EditDispatchModalProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase mb-1">
-                Mã Lệnh <span className="text-red-500">*</span>
-              </label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase">
+                  Mã Lệnh <span className="text-red-500">*</span>
+                </label>
+                <LengthCounter currentLength={code.length} maxLength={COMMAND_FIELD_LIMITS.code} />
+              </div>
               <input
                 type="text"
                 required
+                maxLength={COMMAND_FIELD_LIMITS.code}
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
                 className="w-full px-3 py-2 text-xs sm:text-sm rounded-lg border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-900 text-industrial-900 dark:text-white font-mono font-bold focus:ring-2 focus:ring-amber-500 focus:outline-none"
                 placeholder="VD: CMD-101"
               />
+              <LengthLimitHint currentLength={code.length} maxLength={COMMAND_FIELD_LIMITS.code} />
             </div>
 
             <div>
@@ -350,67 +370,91 @@ export const EditDispatchModal: React.FC<EditDispatchModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase mb-1">
-                Khách Hàng / Đối Tác (Bên Mua) <span className="text-red-500">*</span>
-              </label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase">
+                  Khách Hàng / Đối Tác (Bên Mua) <span className="text-red-500">*</span>
+                </label>
+                <LengthCounter currentLength={customer.length} maxLength={COMMAND_FIELD_LIMITS.customer} />
+              </div>
               <ComboboxInput
                 value={customer}
                 onChange={setCustomer}
                 options={customerSuggestions}
+                maxLength={COMMAND_FIELD_LIMITS.customer}
                 required
                 placeholder="VD: Công ty Vinatea"
               />
+              <LengthLimitHint currentLength={customer.length} maxLength={COMMAND_FIELD_LIMITS.customer} />
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase mb-1">
-                Đơn Vị Cung Cấp / Đội (Bên Bán)
-              </label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase">
+                  Đơn Vị Cung Cấp / Đội (Bên Bán)
+                </label>
+                <LengthCounter currentLength={seller.length} maxLength={COMMAND_FIELD_LIMITS.seller} />
+              </div>
               <ComboboxInput
                 value={seller}
                 onChange={setSeller}
                 options={sellerSuggestions}
+                maxLength={COMMAND_FIELD_LIMITS.seller}
                 placeholder="VD: Đội xe miền Bắc"
               />
+              <LengthLimitHint currentLength={seller.length} maxLength={COMMAND_FIELD_LIMITS.seller} />
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase mb-1">
-                Kho Bãi
-              </label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase">
+                  Kho Bãi
+                </label>
+                <LengthCounter currentLength={depot.length} maxLength={COMMAND_FIELD_LIMITS.depot} />
+              </div>
               <ComboboxInput
                 value={depot}
                 onChange={setDepot}
                 options={depotSuggestions}
+                maxLength={COMMAND_FIELD_LIMITS.depot}
                 placeholder="VD: Kho 1"
               />
+              <LengthLimitHint currentLength={depot.length} maxLength={COMMAND_FIELD_LIMITS.depot} />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase mb-1">
-                Mặt Hàng <span className="text-red-500">*</span>
-              </label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase">
+                  Mặt Hàng <span className="text-red-500">*</span>
+                </label>
+                <LengthCounter currentLength={material.length} maxLength={COMMAND_FIELD_LIMITS.material} />
+              </div>
               <ComboboxInput
                 value={material}
                 onChange={setMaterial}
                 options={materialSuggestions}
+                maxLength={COMMAND_FIELD_LIMITS.material}
                 required
                 placeholder="VD: Chè tươi"
               />
+              <LengthLimitHint currentLength={material.length} maxLength={COMMAND_FIELD_LIMITS.material} />
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase mb-1">
-                Ghi Chú Điều Phối / Cổng Làn
-              </label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase">
+                  Ghi Chú Điều Phối / Cổng Làn
+                </label>
+                <LengthCounter currentLength={notes.length} maxLength={COMMAND_FIELD_LIMITS.notes} />
+              </div>
               <input
                 type="text"
-                maxLength={20}
+                maxLength={COMMAND_FIELD_LIMITS.notes}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 className="w-full px-3 py-2 text-xs sm:text-sm rounded-lg border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-900 text-industrial-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none"
                 placeholder="VD: Làn 1 - Cổng A"
               />
+              <LengthLimitHint currentLength={notes.length} maxLength={COMMAND_FIELD_LIMITS.notes} />
             </div>
           </div>
         </div>

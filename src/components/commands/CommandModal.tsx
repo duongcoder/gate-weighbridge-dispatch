@@ -4,6 +4,9 @@ import { useStore } from '../../store/dispatchStore';
 import { Modal } from '../common/Modal';
 import { ComboboxInput } from '../common/ComboboxInput';
 import { SelectDropdown } from '../common/SelectDropdown';
+import { LengthCounter, LengthLimitHint } from '../common/LengthCounter';
+import { COMMAND_FIELD_LIMITS, validateCommandFieldsLength } from '../../constants/commandConstraints';
+import { FilePlus2, Save, FileEdit, AlertTriangle } from 'lucide-react';
 
 // Danh sách option cố định (giá trị value giữ nguyên khớp CommandType / CommandStatus)
 const TYPE_OPTIONS = [
@@ -18,13 +21,12 @@ const STATUS_OPTIONS = [
   { value: 'Đang chạy', label: 'Đang chạy' },
   { value: 'Hoàn thành', label: 'Hoàn thành' },
 ];
-import { FilePlus2, Save, FileEdit } from 'lucide-react';
 
 interface CommandModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (data: Omit<Command, 'id' | 'createdAt' | 'completedWeight'>) => void;
-  onUpdate?: (id: string, data: Partial<Command>) => void;
+  onSave: (data: Omit<Command, 'id' | 'createdAt' | 'completedWeight'>) => Promise<unknown> | void;
+  onUpdate?: (id: string, data: Partial<Command>) => Promise<unknown> | void;
   initialData?: Command | null;
   existingCount: number;
 }
@@ -40,11 +42,14 @@ export const CommandModal: React.FC<CommandModalProps> = ({
   const [code, setCode] = useState('');
   const [type, setType] = useState<CommandType>('Nhập hàng');
   const [customer, setCustomer] = useState('');
+  const [seller, setSeller] = useState('');
+  const [depot, setDepot] = useState('Kho 1');
   const [material, setMaterial] = useState('');
   const [targetWeight, setTargetWeight] = useState<number>(100000);
   const [status, setStatus] = useState<CommandStatus>('Không kích hoạt');
   const [notes, setNotes] = useState('');
-  const [seller, setSeller] = useState('');
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const { commands } = useStore();
 
@@ -61,66 +66,109 @@ export const CommandModal: React.FC<CommandModalProps> = ({
     () => Array.from(new Set(commands.map((c) => (c.seller || '').trim()).filter(Boolean))).sort(),
     [commands]
   );
+  const depotSuggestions = useMemo(
+    () =>
+      Array.from(
+        new Set(['Kho 1', 'Kho 2', ...commands.map((c) => (c.depot || '').trim()).filter(Boolean)])
+      ).sort(),
+    [commands]
+  );
   const materialSuggestions = useMemo(
     () => Array.from(new Set(commands.map((c) => (c.material || '').trim()).filter(Boolean))).sort(),
     [commands]
   );
 
   useEffect(() => {
+    if (!isOpen) return;
+    setErrorMsg(null);
+    setIsSubmitting(false);
+
     if (initialData) {
-      setCode(initialData.code);
-      setType(initialData.type);
-      setCustomer(initialData.customer);
-      setMaterial(initialData.material);
+      setCode(initialData.code || '');
+      setType(initialData.type || 'Nhập hàng');
+      setCustomer(initialData.customer || '');
+      setSeller(initialData.seller || '');
+      setDepot(initialData.depot || 'Kho 1');
+      setMaterial(initialData.material || '');
       setTargetWeight(initialData.targetWeight);
       setStatus(initialData.status);
-      setNotes(initialData.notes || '');
-      setSeller(initialData.seller || '');
+      setNotes(initialData.notes && initialData.notes !== '0' ? initialData.notes : '');
     } else {
-      // Auto-generate realistic code
       const nextNum = 100 + existingCount + 1;
       setCode(`CMD-${nextNum}`);
       setType('Nhập hàng');
       setCustomer('');
+      setSeller('');
+      setDepot('Kho 1');
       setMaterial('');
       setTargetWeight(100000);
       setStatus('Không kích hoạt');
       setNotes('');
-      setSeller('');
     }
   }, [initialData, existingCount, isOpen]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
+
+    setErrorMsg(null);
+
     if (!customer.trim() || !material.trim() || !targetWeight || targetWeight <= 0) {
-      alert('Vui lòng nhập đầy đủ thông tin Bên mua, Hàng hóa và Khối lượng kế hoạch lớn hơn 0.');
+      setErrorMsg('Vui lòng nhập đầy đủ thông tin Bên mua, Hàng hóa và Khối lượng kế hoạch lớn hơn 0.');
       return;
     }
 
-    if (initialData && onUpdate) {
-      onUpdate(initialData.id, {
-        code,
-        type,
-        customer,
-        seller: seller || undefined,
-        material,
-        targetWeight: Number(targetWeight),
-        status,
-        notes,
-      });
-    } else {
-      onSave({
-        code,
-        type,
-        customer,
-        seller: seller || undefined,
-        material,
-        targetWeight: Number(targetWeight),
-        status,
-        notes,
-      });
+    const lengthErr = validateCommandFieldsLength({
+      code,
+      customer,
+      seller,
+      depot,
+      material,
+      notes,
+    });
+    if (lengthErr) {
+      setErrorMsg(lengthErr);
+      return;
     }
-    onClose();
+
+    setIsSubmitting(true);
+    try {
+      if (initialData && onUpdate) {
+        await onUpdate(initialData.id, {
+          code: code.trim(),
+          type,
+          customer: customer.trim(),
+          seller: seller.trim() || undefined,
+          depot: depot.trim() || 'Kho 1',
+          material: material.trim(),
+          targetWeight: Number(targetWeight),
+          status,
+          notes: notes.trim(),
+        });
+      } else {
+        await onSave({
+          code: code.trim(),
+          type,
+          customer: customer.trim(),
+          seller: seller.trim() || undefined,
+          depot: depot.trim() || 'Kho 1',
+          material: material.trim(),
+          targetWeight: Number(targetWeight),
+          status,
+          notes: notes.trim(),
+        });
+      }
+      onClose();
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { message?: string } }; message?: string };
+      const msg =
+        apiErr?.response?.data?.message ||
+        apiErr?.message ||
+        'Không thể lưu lệnh vận chuyển. Vui lòng kiểm tra lại dữ liệu nhập.';
+      setErrorMsg(msg);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -137,20 +185,32 @@ export const CommandModal: React.FC<CommandModalProps> = ({
       maxWidth="lg"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
+        {errorMsg && (
+          <div className="flex items-start gap-2 p-3 rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 text-xs text-red-700 dark:text-red-300">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>{errorMsg}</span>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {/* Code */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">
-              Mã Lệnh Điều Động
-            </label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                Mã Lệnh Điều Động
+              </label>
+              <LengthCounter currentLength={code.length} maxLength={COMMAND_FIELD_LIMITS.code} />
+            </div>
             <ComboboxInput
               required
+              maxLength={COMMAND_FIELD_LIMITS.code}
               value={code}
               onChange={(v) => setCode(v.toUpperCase())}
               options={codeSuggestions}
               inputClassName="w-full px-3 py-2 text-sm font-mono font-bold rounded-lg border border-slate-300 dark:border-industrial-700 bg-slate-50 dark:bg-industrial-950 text-industrial-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none"
               placeholder="CMD-108"
             />
+            <LengthLimitHint currentLength={code.length} maxLength={COMMAND_FIELD_LIMITS.code} />
           </div>
 
           {/* Type */}
@@ -169,47 +229,82 @@ export const CommandModal: React.FC<CommandModalProps> = ({
 
         {/* Customer */}
         <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">
-            Bên Mua
-          </label>
+          <div className="flex items-center justify-between mb-1">
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              Bên Mua
+            </label>
+            <LengthCounter currentLength={customer.length} maxLength={COMMAND_FIELD_LIMITS.customer} />
+          </div>
           <ComboboxInput
             required
+            maxLength={COMMAND_FIELD_LIMITS.customer}
             value={customer}
             onChange={setCustomer}
             options={customerSuggestions}
             inputClassName="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none"
             placeholder="VD: Công ty Xi Măng Vicem Hoàng Thạch"
           />
+          <LengthLimitHint currentLength={customer.length} maxLength={COMMAND_FIELD_LIMITS.customer} />
         </div>
 
-        {/* Seller — Bên Bán */}
-        <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">
-            Bên Bán
-          </label>
-          <ComboboxInput
-            value={seller}
-            onChange={setSeller}
-            options={sellerSuggestions}
-            inputClassName="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none"
-            placeholder="VD: Công ty Khai Thác Khoáng Sản ABC"
-          />
+        {/* Seller & Depot */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                Bên Bán
+              </label>
+              <LengthCounter currentLength={seller.length} maxLength={COMMAND_FIELD_LIMITS.seller} />
+            </div>
+            <ComboboxInput
+              maxLength={COMMAND_FIELD_LIMITS.seller}
+              value={seller}
+              onChange={setSeller}
+              options={sellerSuggestions}
+              inputClassName="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none"
+              placeholder="VD: Công ty Khoáng Sản ABC"
+            />
+            <LengthLimitHint currentLength={seller.length} maxLength={COMMAND_FIELD_LIMITS.seller} />
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                Kho Bãi
+              </label>
+              <LengthCounter currentLength={depot.length} maxLength={COMMAND_FIELD_LIMITS.depot} />
+            </div>
+            <ComboboxInput
+              maxLength={COMMAND_FIELD_LIMITS.depot}
+              value={depot}
+              onChange={setDepot}
+              options={depotSuggestions}
+              inputClassName="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none"
+              placeholder="VD: Kho 1"
+            />
+            <LengthLimitHint currentLength={depot.length} maxLength={COMMAND_FIELD_LIMITS.depot} />
+          </div>
         </div>
 
         {/* Material & Target Weight */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">
-              Loại Hàng Hóa / Vật Tư
-            </label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                Loại Hàng Hóa / Vật Tư
+              </label>
+              <LengthCounter currentLength={material.length} maxLength={COMMAND_FIELD_LIMITS.material} />
+            </div>
             <ComboboxInput
               required
+              maxLength={COMMAND_FIELD_LIMITS.material}
               value={material}
               onChange={setMaterial}
               options={materialSuggestions}
               inputClassName="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none"
               placeholder="VD: Thép cuộn D10, Cát san lấp..."
             />
+            <LengthLimitHint currentLength={material.length} maxLength={COMMAND_FIELD_LIMITS.material} />
           </div>
 
           <div>
@@ -243,33 +338,40 @@ export const CommandModal: React.FC<CommandModalProps> = ({
 
         {/* Notes */}
         <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">
-            Ghi Chú
-          </label>
+          <div className="flex items-center justify-between mb-1">
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              Ghi Chú
+            </label>
+            <LengthCounter currentLength={notes.length} maxLength={COMMAND_FIELD_LIMITS.notes} />
+          </div>
           <textarea
             rows={2}
+            maxLength={COMMAND_FIELD_LIMITS.notes}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none"
-            placeholder="Yêu cầu kiểm tra độ ẩm, ưu tiên bãi A..."
+            placeholder="VD: Ưu tiên bãi A"
           />
+          <LengthLimitHint currentLength={notes.length} maxLength={COMMAND_FIELD_LIMITS.notes} />
         </div>
 
         {/* Action Buttons */}
         <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200 dark:border-industrial-800">
           <button
             type="button"
+            disabled={isSubmitting}
             onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-industrial-800 rounded-lg transition"
+            className="px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-industrial-800 rounded-lg transition disabled:opacity-50"
           >
             Hủy Bỏ
           </button>
           <button
             type="submit"
-            className="flex items-center gap-2 px-5 py-2 text-sm font-bold text-white bg-amber-600 hover:bg-amber-500 active:scale-95 rounded-lg shadow transition"
+            disabled={isSubmitting}
+            className="flex items-center gap-2 px-5 py-2 text-sm font-bold text-white bg-amber-600 hover:bg-amber-500 active:scale-95 rounded-lg shadow transition disabled:opacity-50"
           >
             <Save className="w-4 h-4" />
-            <span>{initialData ? 'Lưu Thay Đổi' : 'Tạo Lệnh Ngay'}</span>
+            <span>{isSubmitting ? 'Đang Lưu...' : initialData ? 'Lưu Thay Đổi' : 'Tạo Lệnh Ngay'}</span>
           </button>
         </div>
       </form>

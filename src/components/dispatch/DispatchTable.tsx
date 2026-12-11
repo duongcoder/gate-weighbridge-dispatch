@@ -23,7 +23,7 @@ import { Printer, Eye, ChevronDown, X, Truck, Plus, Pencil } from 'lucide-react'
 // ============================================================================
 
 export const ORDER_FLAT_TABLE_COL_SPAN = 8;
-export const ORDER_FLAT_TABLE_MIN_WIDTH = 'min-w-[1060px]';
+export const ORDER_FLAT_TABLE_MIN_WIDTH = 'min-w-[1160px]';
 
 function getDispatchOperationBadge(op?: string): string {
   const lower = (op || '').toLowerCase();
@@ -75,14 +75,14 @@ function getTripWeighStatus(trip: OrderTrip): {
 export const DispatchOrderFlatTableHead: React.FC = () => (
   <thead>
     <tr className="bg-slate-50 dark:bg-industrial-950 border-b border-slate-200 dark:border-industrial-800 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-      <th className="py-2.5 px-3 text-center w-12 whitespace-nowrap">STT</th>
-      <th className="py-2.5 px-3 whitespace-nowrap">Mã Lệnh</th>
-      <th className="py-2.5 px-3 whitespace-nowrap">Khách Hàng / Đối Tác</th>
-      <th className="py-2.5 px-3 whitespace-nowrap">Mặt Hàng</th>
-      <th className="py-2.5 px-3 text-center whitespace-nowrap">Nghiệp Vụ</th>
-      <th className="py-2.5 px-3 whitespace-nowrap">Biển Số Xe</th>
-      <th className="py-2.5 px-3 text-right whitespace-nowrap">Sản Lượng (kg)</th>
-      <th className="py-2.5 px-3 text-right whitespace-nowrap">Thao Tác</th>
+      <th className="py-2.5 px-3 text-center w-12 min-w-[48px] whitespace-nowrap">STT</th>
+      <th className="py-2.5 px-3 min-w-[195px] whitespace-nowrap">Mã Lệnh</th>
+      <th className="py-2.5 px-3 min-w-[160px] whitespace-nowrap">Khách Hàng / Đối Tác</th>
+      <th className="py-2.5 px-3 min-w-[140px] whitespace-nowrap">Mặt Hàng</th>
+      <th className="py-2.5 px-3 min-w-[110px] text-center whitespace-nowrap">Nghiệp Vụ</th>
+      <th className="py-2.5 px-3 min-w-[230px] whitespace-nowrap">Biển Số Xe</th>
+      <th className="py-2.5 px-3 min-w-[155px] text-right whitespace-nowrap">Sản Lượng (kg)</th>
+      <th className="py-2.5 px-3 min-w-[210px] text-right whitespace-nowrap">Thao Tác</th>
     </tr>
   </thead>
 );
@@ -377,7 +377,7 @@ export const DispatchOrderFlatRow: React.FC<DispatchOrderFlatRowProps> = ({
       </td>
 
       {/* 2. MÃ LỆNH + badge trạng thái gọn */}
-      <td className="py-2.5 px-3 align-middle whitespace-nowrap">
+      <td className="py-2.5 px-3 align-middle min-w-[195px] whitespace-nowrap">
         <div className="flex items-center gap-2">
           <span
             className="inline-flex items-center gap-1 font-mono font-bold text-amber-600 dark:text-amber-400"
@@ -417,7 +417,7 @@ export const DispatchOrderFlatRow: React.FC<DispatchOrderFlatRowProps> = ({
       </td>
 
       {/* 5. NGHIỆP VỤ */}
-      <td className="py-2.5 px-3 align-middle text-center whitespace-nowrap">
+      <td className="py-2.5 px-3 align-middle min-w-[110px] text-center whitespace-nowrap">
         <span
           className={`inline-block whitespace-nowrap text-[10px] font-bold px-2 py-0.5 rounded-full border ${getDispatchOperationBadge(opType)}`}
           title={opType || opLabel}
@@ -427,7 +427,7 @@ export const DispatchOrderFlatRow: React.FC<DispatchOrderFlatRowProps> = ({
       </td>
 
       {/* 6. BIỂN SỐ XE */}
-      <td className="py-2.5 px-3 align-middle whitespace-nowrap">
+      <td className="py-2.5 px-3 align-middle min-w-[230px] whitespace-nowrap">
         {orderTrips.length === 0 ? (
           <span className="text-[11px] italic text-slate-400 dark:text-slate-500">
             Chưa có xe
@@ -484,7 +484,7 @@ export const DispatchOrderFlatRow: React.FC<DispatchOrderFlatRowProps> = ({
       </td>
 
       {/* 7. SẢN LƯỢNG (KG) */}
-      <td className="py-2.5 px-3 align-middle text-right font-mono whitespace-nowrap">
+      <td className="py-2.5 px-3 align-middle min-w-[155px] text-right font-mono whitespace-nowrap">
         <span className="font-bold text-emerald-600 dark:text-emerald-400">
           {formatKgNumber(weighedKg)}
         </span>
@@ -495,7 +495,7 @@ export const DispatchOrderFlatRow: React.FC<DispatchOrderFlatRowProps> = ({
       </td>
 
       {/* 8. THAO TÁC */}
-      <td className="py-2.5 px-3 align-middle text-right whitespace-nowrap">
+      <td className="py-2.5 px-3 align-middle min-w-[210px] text-right whitespace-nowrap">
         {statusFilter === 'ACTIVE' && order.status !== 'COMPLETED' ? (
           <div className="inline-flex items-center justify-end gap-1.5">
             <button

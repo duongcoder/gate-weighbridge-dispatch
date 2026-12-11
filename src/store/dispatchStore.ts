@@ -447,45 +447,31 @@ class DispatchStoreManager {
   // -------------------------------------------------------------
   // COMMANDS CRUD
   // -------------------------------------------------------------
-  addCommand(cmd: Omit<Command, 'id' | 'createdAt' | 'completedWeight'>): Command {
-    const newId = `cmd-${Date.now()}`;
-    const newCommand: Command = {
-      ...cmd,
-      id: newId,
-      completedWeight: 0,
-      createdAt: new Date().toISOString(),
-    };
-    this.commands = [newCommand, ...this.commands];
+  async addCommand(cmd: Omit<Command, 'id' | 'createdAt' | 'completedWeight'>): Promise<Command> {
+    // Chờ API Backend xác nhận lưu thành công vào dbo.command trước khi chốt danh sách hiển thị.
+    // Nếu CSDL/Backend báo lỗi (vượt độ dài, trùng mã...), ném lỗi để modal giữ nguyên dữ liệu cho người dùng sửa.
+    const created = await commandApi.createCommand(cmd);
+    this.commands = [created, ...this.commands.filter((c) => c.id !== created.id)];
     saveStorage(STORAGE_KEYS.COMMANDS, this.commands);
     this.notify();
 
-    // Async sync to backend
-    commandApi.createCommand(cmd)
-      .then((created) => {
-        this.commands = this.commands.map((c) => (c.id === newId ? created : c));
-        saveStorage(STORAGE_KEYS.COMMANDS, this.commands);
-        this.notify();
-      })
-      .catch((err) => {
-        console.warn('Lỗi đồng bộ tạo lệnh lên CSDL:', err);
-      });
-
-    return newCommand;
+    this.fetchInitialData({ preserveProgress: true }).catch((err) =>
+      console.warn('Lỗi đồng bộ danh sách sau khi tạo lệnh:', err)
+    );
+    return created;
   }
 
-  async updateCommand(id: string, updates: Partial<Command>) {
-    this.commands = this.commands.map((c) => (c.id === id ? { ...c, ...updates } : c));
+  async updateCommand(id: string, updates: Partial<Command>): Promise<void> {
+    const updated = await commandApi.updateCommand(id, updates);
+    this.commands = this.commands.map((c) => (c.id === id ? { ...c, ...updated } : c));
     saveStorage(STORAGE_KEYS.COMMANDS, this.commands);
     this.notify();
 
-    try {
-      await commandApi.updateCommand(id, updates);
-      // ĐỒNG BỘ 2 CHIỀU: sau khi sửa lệnh (kể cả đổi trạng thái) → nạp lại cả commands & orders
-      // để tab Điều Phối Ghép Lệnh luôn khớp với tab Quản Lý Lệnh.
-      await this.fetchInitialData({ preserveProgress: true });
-    } catch (error) {
-      console.warn('Lỗi gọi API updateCommand:', error);
-    }
+    // ĐỒNG BỘ 2 CHIỀU: sau khi sửa lệnh (kể cả đổi trạng thái) → nạp lại cả commands & orders
+    // để tab Điều Phối Ghép Lệnh luôn khớp với tab Quản Lý Lệnh.
+    await this.fetchInitialData({ preserveProgress: true }).catch((err) =>
+      console.warn('Lỗi đồng bộ danh sách sau khi sửa lệnh:', err)
+    );
   }
 
   async deleteCommand(id: string) {

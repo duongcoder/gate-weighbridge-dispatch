@@ -10,6 +10,8 @@ interface ComboboxInputProps {
   autoFocus?: boolean;
   /** Class cho thẻ input (giữ nguyên style của app) */
   inputClassName?: string;
+  /** Giới hạn số ký tự tối đa */
+  maxLength?: number;
   /** Số gợi ý tối đa hiển thị */
   maxItems?: number;
 }
@@ -26,6 +28,7 @@ export const ComboboxInput: React.FC<ComboboxInputProps> = ({
   required,
   autoFocus,
   inputClassName = '',
+  maxLength,
   maxItems = 50,
 }) => {
   const [open, setOpen] = useState(false);
@@ -89,6 +92,7 @@ export const ComboboxInput: React.FC<ComboboxInputProps> = ({
         autoFocus={autoFocus}
         value={value}
         autoComplete="off"
+        maxLength={maxLength}
         placeholder={placeholder}
         onChange={(e) => {
           onChange(e.target.value);
