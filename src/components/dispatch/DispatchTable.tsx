@@ -80,7 +80,7 @@ export const DispatchOrderFlatTableHead: React.FC = () => (
       <th className="px-4 py-3 min-w-[165px] max-w-[230px] whitespace-nowrap">Khách Hàng / Đối Tác</th>
       <th className="px-4 py-3 min-w-[110px] max-w-[155px] whitespace-nowrap">Mặt Hàng</th>
       <th className="px-4 py-3 w-px min-w-[105px] text-center whitespace-nowrap">Nghiệp Vụ</th>
-      <th className="px-4 py-3 w-full min-w-[280px] whitespace-nowrap">Biển Số Xe</th>
+      <th className="px-4 py-3 w-full min-w-[280px] text-center whitespace-nowrap">Biển Số Xe</th>
       <th className="px-4 py-3 w-px min-w-[155px] text-right whitespace-nowrap">Sản Lượng (kg)</th>
       <th className="px-4 py-3 w-px min-w-[195px] text-center whitespace-nowrap">Thao Tác</th>
     </tr>
@@ -355,30 +355,46 @@ export const DispatchOrderFlatRow: React.FC<DispatchOrderFlatRowProps> = ({
   const weighedKg = Math.max(order.weighedTons ?? 0, completedFromCommands);
   const targetKg = matchedCommands.reduce((sum, c) => sum + (c.targetWeight ?? 0), 0);
 
-  // Hiển thị đầy đủ tối đa 5 xe trực tiếp trên bảng; chỉ thu gọn +N xe ▾ từ 6 xe trở lên
-  // và thích ứng số lượng hiển thị khi ô co hẹp bằng ResizeObserver.
+  // Đo chiều rộng khả dụng thực tế của ô Biển Số Xe bằng ResizeObserver
+  // để hiển thị tối đa trên 1 hàng ngang duy nhất, tự thu gọn phần dư vào +N xe ▾.
   const vehiclesCellRef = useRef<HTMLDivElement | null>(null);
-  const [overflowLimit, setOverflowLimit] = useState<number>(5);
+  const [containerWidth, setContainerWidth] = useState<number>(() =>
+    typeof window !== 'undefined'
+      ? Math.max(280, Math.min(960, window.innerWidth - 960))
+      : 680
+  );
 
   useEffect(() => {
     const el = vehiclesCellRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
 
-    const observer = new ResizeObserver((entries) => {
-      const width = entries[0]?.contentRect.width ?? 0;
-      if (width > 0) {
-        const nextLimit = width < 360 ? 4 : 5;
-        setOverflowLimit((prev) => (prev === nextLimit ? prev : nextLimit));
+    const updateWidth = (rawWidth: number) => {
+      const nextWidth = Math.round(rawWidth);
+      if (nextWidth > 0) {
+        setContainerWidth((prev) => (prev === nextWidth ? prev : nextWidth));
       }
+    };
+
+    updateWidth(el.clientWidth);
+
+    const observer = new ResizeObserver((entries) => {
+      const measured = entries[0]?.contentRect.width || el.clientWidth;
+      updateWidth(measured);
     });
 
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
 
-  const shouldCollapse = orderTrips.length >= 6;
-  const visibleTrips = shouldCollapse ? orderTrips.slice(0, overflowLimit) : orderTrips;
-  const remainingCount = shouldCollapse ? Math.max(0, orderTrips.length - visibleTrips.length) : 0;
+  const singleRowNoOverflow = Math.max(2, Math.floor((containerWidth + 6) / 112));
+  const singleRowWithOverflow = Math.max(2, Math.floor((containerWidth - 82 + 6) / 112));
+  const shouldCollapse = orderTrips.length > singleRowNoOverflow;
+  const visibleTrips = shouldCollapse
+    ? orderTrips.slice(0, singleRowWithOverflow)
+    : orderTrips;
+  const remainingCount = shouldCollapse
+    ? Math.max(0, orderTrips.length - visibleTrips.length)
+    : 0;
   const isEditableRow = statusFilter === 'ACTIVE' && order.status !== 'COMPLETED' && Boolean(onEditOrder);
 
   return (
@@ -435,13 +451,13 @@ export const DispatchOrderFlatRow: React.FC<DispatchOrderFlatRowProps> = ({
 
       {/* 6. BIỂN SỐ XE */}
       <td className="px-4 py-3 align-middle w-full min-w-[280px]">
-        <div ref={vehiclesCellRef} className="w-full">
+        <div ref={vehiclesCellRef} className="w-full min-w-0">
           {orderTrips.length === 0 ? (
             <span className="text-[11px] italic text-slate-400 dark:text-slate-500 whitespace-nowrap">
               Chưa có xe
             </span>
           ) : (
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-nowrap items-center gap-1.5">
               {visibleTrips.map((trip) => {
                 const weighStatus = getTripWeighStatus(trip);
                 return (
@@ -452,7 +468,7 @@ export const DispatchOrderFlatRow: React.FC<DispatchOrderFlatRowProps> = ({
                       e.stopPropagation();
                       onSelectTrip(trip);
                     }}
-                    className="inline-flex items-center gap-1.5 font-mono font-bold text-xs text-industrial-900 dark:text-white bg-slate-100 dark:bg-industrial-800 hover:bg-amber-50 dark:hover:bg-amber-950/50 px-2 py-0.5 rounded border border-slate-300 dark:border-industrial-700 hover:border-amber-400 dark:hover:border-amber-600 transition whitespace-nowrap"
+                    className="inline-flex shrink-0 items-center gap-1.5 font-mono font-bold text-xs text-industrial-900 dark:text-white bg-slate-100 dark:bg-industrial-800 hover:bg-amber-50 dark:hover:bg-amber-950/50 px-2 py-0.5 rounded border border-slate-300 dark:border-industrial-700 hover:border-amber-400 dark:hover:border-amber-600 transition whitespace-nowrap"
                     title={`${trip.plateNumber} · ${trip.driverName || 'Tài xế vãng lai'} · ${weighStatus.label} (#1: ${formatWeight(trip.firstWeight)} | #2: ${formatWeight(trip.secondWeight)} | Hàng: ${formatWeight(trip.netWeight)}) — Bấm để xem chi tiết`}
                   >
                     <span className={`w-2 h-2 rounded-full shrink-0 ${weighStatus.dotClass}`} />
@@ -476,7 +492,7 @@ export const DispatchOrderFlatRow: React.FC<DispatchOrderFlatRowProps> = ({
                     });
                   }}
                   aria-expanded={isPopoverOpen}
-                  className={`inline-flex items-center gap-1 font-bold text-[11px] px-2 py-0.5 rounded border transition whitespace-nowrap ${
+                  className={`inline-flex shrink-0 items-center gap-1 font-bold text-[11px] px-2 py-0.5 rounded border transition whitespace-nowrap ${
                     isPopoverOpen
                       ? 'bg-amber-600 text-white border-amber-600 shadow-sm'
                       : 'bg-amber-50 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-700 hover:bg-amber-100 dark:hover:bg-amber-900/80'
