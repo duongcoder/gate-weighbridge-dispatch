@@ -68,6 +68,7 @@ export const DispatchWizard: React.FC<DispatchWizardProps> = ({
     return (
       c.code.toLowerCase().includes(q) ||
       c.customer.toLowerCase().includes(q) ||
+      (c.seller || '').toLowerCase().includes(q) ||
       c.material.toLowerCase().includes(q)
     );
   });
@@ -198,7 +199,7 @@ export const DispatchWizard: React.FC<DispatchWizardProps> = ({
                   type="text"
                   value={cmdSearch}
                   onChange={(e) => setCmdSearch(e.target.value)}
-                  placeholder="Lọc mã lệnh, khách hàng, mặt hàng..."
+                  placeholder="Lọc mã lệnh, bên mua, bên bán, mặt hàng..."
                   className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
                 />
               </div>
@@ -214,45 +215,65 @@ export const DispatchWizard: React.FC<DispatchWizardProps> = ({
                   <div
                     key={cmd.id}
                     onClick={() => toggleCommand(cmd.id)}
-                    className={`p-3 rounded-xl border cursor-pointer transition-all flex items-start justify-between gap-3 ${
+                    className={`p-3 rounded-xl border cursor-pointer transition-all space-y-2 ${
                       isChecked
                         ? 'border-amber-500 bg-amber-50/60 dark:bg-amber-950/40 ring-1 ring-amber-500'
                         : 'border-slate-200 dark:border-industrial-800 bg-white dark:bg-industrial-900 hover:border-slate-300'
                     }`}
                   >
-                    <div className="flex items-start gap-3">
-                      <div
-                        className={`w-5 h-5 mt-0.5 rounded flex items-center justify-center border transition ${
-                          isChecked
-                            ? 'bg-amber-500 border-amber-500 text-white'
-                            : 'border-slate-300 dark:border-industrial-700'
-                        }`}
-                      >
-                        {isChecked && <Check className="w-3.5 h-3.5" />}
+                    {/* Hàng tiêu đề: Checkbox + Mã lệnh + Nghiệp vụ | Sản lượng */}
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div
+                          className={`w-5 h-5 shrink-0 rounded flex items-center justify-center border transition ${
+                            isChecked
+                              ? 'bg-amber-500 border-amber-500 text-white'
+                              : 'border-slate-300 dark:border-industrial-700'
+                          }`}
+                        >
+                          {isChecked && <Check className="w-3.5 h-3.5" />}
+                        </div>
+                        <span className="font-mono font-bold text-xs text-amber-600 dark:text-amber-400">
+                          {cmd.code}
+                        </span>
+                        <span className="px-1.5 py-0.5 text-[10px] font-semibold bg-slate-100 dark:bg-industrial-800 rounded whitespace-nowrap">
+                          {cmd.type}
+                        </span>
                       </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono font-bold text-xs text-amber-600 dark:text-amber-400">
-                            {cmd.code}
-                          </span>
-                          <span className="px-1.5 py-0.5 text-[10px] font-semibold bg-slate-100 dark:bg-industrial-800 rounded">
-                            {cmd.type}
-                          </span>
-                        </div>
-                        <div className="font-bold text-xs text-industrial-900 dark:text-white mt-0.5">
-                          {cmd.customer}
-                        </div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                          Hàng: <span className="font-medium text-slate-700 dark:text-slate-300">{cmd.material}</span>
-                        </div>
+
+                      <div className="text-right font-mono text-xs shrink-0 whitespace-nowrap">
+                        <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                          {formatWeight(cmd.completedWeight)}
+                        </span>
+                        <span className="text-slate-400"> / {formatWeight(cmd.targetWeight)}</span>
                       </div>
                     </div>
 
-                    <div className="text-right font-mono text-xs">
-                      <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                        {formatWeight(cmd.completedWeight)}
-                      </span>
-                      <span className="text-slate-400"> / {formatWeight(cmd.targetWeight)}</span>
+                    {/* Thông tin Bên mua / Bên bán / Hàng hóa */}
+                    <div className="pl-7 space-y-1 text-xs">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1">
+                        <div className="truncate" title={cmd.customer}>
+                          <span className="text-slate-500 dark:text-slate-400">Bên mua: </span>
+                          <span className="font-semibold text-industrial-900 dark:text-white">
+                            {cmd.customer}
+                          </span>
+                        </div>
+                        <div className="truncate" title={cmd.seller || 'Chưa cập nhật'}>
+                          <span className="text-slate-500 dark:text-slate-400">Bên bán: </span>
+                          <span
+                            className={
+                              cmd.seller
+                                ? 'font-semibold text-sky-700 dark:text-sky-300'
+                                : 'italic text-slate-400 dark:text-slate-500'
+                            }
+                          >
+                            {cmd.seller || 'Chưa cập nhật'}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate" title={cmd.material}>
+                        Hàng: <span className="font-medium text-slate-700 dark:text-slate-300">{cmd.material}</span>
+                      </div>
                     </div>
                   </div>
                 );
@@ -357,7 +378,13 @@ export const DispatchWizard: React.FC<DispatchWizardProps> = ({
                         key={c.id}
                         className="px-2.5 py-1 rounded bg-white dark:bg-industrial-900 border border-slate-200 dark:border-industrial-800 text-xs font-medium"
                       >
-                        <b className="font-mono text-amber-600">{c.code}</b> ({c.material} - {c.customer})
+                        <b className="font-mono text-amber-600 dark:text-amber-400">{c.code}</b>{' '}
+                        <span className="text-slate-600 dark:text-slate-300">
+                          ({c.material} • Bên mua: <b className="text-industrial-900 dark:text-white">{c.customer}</b> • Bên bán:{' '}
+                          <b className={c.seller ? 'text-sky-700 dark:text-sky-300' : 'font-normal italic text-slate-400'}>
+                            {c.seller || 'Chưa cập nhật'}
+                          </b>)
+                        </span>
                       </span>
                     ) : null;
                   })}
