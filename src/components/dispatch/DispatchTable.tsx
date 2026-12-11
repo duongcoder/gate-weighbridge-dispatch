@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { OrderTrip, DispatchOrder, Command, OrderStatusFilter } from '../../types';
 import { useStore } from '../../store/dispatchStore';
@@ -23,7 +23,7 @@ import { Printer, Eye, ChevronDown, X, Truck, Plus, Pencil } from 'lucide-react'
 // ============================================================================
 
 export const ORDER_FLAT_TABLE_COL_SPAN = 8;
-export const ORDER_FLAT_TABLE_MIN_WIDTH = 'min-w-[1160px]';
+export const ORDER_FLAT_TABLE_MIN_WIDTH = 'min-w-[1060px]';
 
 function getDispatchOperationBadge(op?: string): string {
   const lower = (op || '').toLowerCase();
@@ -72,30 +72,17 @@ function getTripWeighStatus(trip: OrderTrip): {
   };
 }
 
-export const DispatchOrderFlatTableColGroup: React.FC = () => (
-  <colgroup>
-    <col className="w-12 min-w-[48px]" />
-    <col className="w-[11%] min-w-[125px]" />
-    <col className="w-[19%] min-w-[190px]" />
-    <col className="w-[12%] min-w-[130px]" />
-    <col className="w-[10%] min-w-[110px]" />
-    <col className="w-[22%] min-w-[235px]" />
-    <col className="w-[13%] min-w-[160px]" />
-    <col className="w-[13%] min-w-[200px]" />
-  </colgroup>
-);
-
 export const DispatchOrderFlatTableHead: React.FC = () => (
   <thead>
     <tr className="border-b border-slate-300 dark:border-industrial-800 divide-x divide-slate-300 dark:divide-industrial-800 bg-slate-100/90 dark:bg-industrial-950 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
       <th className="px-4 py-3 text-center w-12 min-w-[48px] whitespace-nowrap">STT</th>
-      <th className="px-4 py-3 w-[11%] min-w-[125px] whitespace-nowrap">Mã Lệnh</th>
-      <th className="px-4 py-3 w-[19%] min-w-[190px] whitespace-nowrap">Khách Hàng / Đối Tác</th>
-      <th className="px-4 py-3 w-[12%] min-w-[130px] whitespace-nowrap">Mặt Hàng</th>
-      <th className="px-4 py-3 w-[10%] min-w-[110px] text-center whitespace-nowrap">Nghiệp Vụ</th>
-      <th className="px-4 py-3 w-[22%] min-w-[235px] whitespace-nowrap">Biển Số Xe</th>
-      <th className="px-4 py-3 w-[13%] min-w-[160px] text-right whitespace-nowrap">Sản Lượng (kg)</th>
-      <th className="px-4 py-3 w-[13%] min-w-[200px] text-center whitespace-nowrap">Thao Tác</th>
+      <th className="px-4 py-3 w-px min-w-[115px] whitespace-nowrap">Mã Lệnh</th>
+      <th className="px-4 py-3 min-w-[165px] max-w-[230px] whitespace-nowrap">Khách Hàng / Đối Tác</th>
+      <th className="px-4 py-3 min-w-[110px] max-w-[155px] whitespace-nowrap">Mặt Hàng</th>
+      <th className="px-4 py-3 w-px min-w-[105px] text-center whitespace-nowrap">Nghiệp Vụ</th>
+      <th className="px-4 py-3 w-full min-w-[280px] whitespace-nowrap">Biển Số Xe</th>
+      <th className="px-4 py-3 w-px min-w-[155px] text-right whitespace-nowrap">Sản Lượng (kg)</th>
+      <th className="px-4 py-3 w-px min-w-[195px] text-center whitespace-nowrap">Thao Tác</th>
     </tr>
   </thead>
 );
@@ -368,8 +355,30 @@ export const DispatchOrderFlatRow: React.FC<DispatchOrderFlatRowProps> = ({
   const weighedKg = Math.max(order.weighedTons ?? 0, completedFromCommands);
   const targetKg = matchedCommands.reduce((sum, c) => sum + (c.targetWeight ?? 0), 0);
 
-  const visibleTrips = orderTrips.slice(0, 2);
-  const remainingCount = Math.max(0, orderTrips.length - 2);
+  // Hiển thị đầy đủ tối đa 5 xe trực tiếp trên bảng; chỉ thu gọn +N xe ▾ từ 6 xe trở lên
+  // và thích ứng số lượng hiển thị khi ô co hẹp bằng ResizeObserver.
+  const vehiclesCellRef = useRef<HTMLDivElement | null>(null);
+  const [overflowLimit, setOverflowLimit] = useState<number>(5);
+
+  useEffect(() => {
+    const el = vehiclesCellRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+
+    const observer = new ResizeObserver((entries) => {
+      const width = entries[0]?.contentRect.width ?? 0;
+      if (width > 0) {
+        const nextLimit = width < 360 ? 4 : 5;
+        setOverflowLimit((prev) => (prev === nextLimit ? prev : nextLimit));
+      }
+    });
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const shouldCollapse = orderTrips.length >= 6;
+  const visibleTrips = shouldCollapse ? orderTrips.slice(0, overflowLimit) : orderTrips;
+  const remainingCount = shouldCollapse ? Math.max(0, orderTrips.length - visibleTrips.length) : 0;
   const isEditableRow = statusFilter === 'ACTIVE' && order.status !== 'COMPLETED' && Boolean(onEditOrder);
 
   return (
@@ -383,17 +392,17 @@ export const DispatchOrderFlatRow: React.FC<DispatchOrderFlatRowProps> = ({
       }
     >
       {/* 1. STT */}
-      <td className="px-4 py-3 align-middle text-center font-mono text-slate-400 whitespace-nowrap overflow-hidden">
+      <td className="px-4 py-3 align-middle text-center font-mono text-slate-400 w-12 min-w-[48px] whitespace-nowrap">
         {index + 1}
       </td>
 
       {/* 2. MÃ LỆNH */}
-      <td className="px-4 py-3 align-middle whitespace-nowrap overflow-hidden">
+      <td className="px-4 py-3 align-middle w-px min-w-[115px] whitespace-nowrap">
         <span
-          className="inline-flex items-center gap-1.5 font-mono font-bold text-amber-600 dark:text-amber-400 max-w-full truncate"
+          className="inline-flex items-center gap-1.5 font-mono font-bold text-amber-600 dark:text-amber-400"
           title={primaryCmd ? `${commandCodeText} (${order.code})` : order.code}
         >
-          <span className="truncate">{commandCodeText}</span>
+          <span>{commandCodeText}</span>
           {isEditableRow && (
             <Pencil className="w-3 h-3 text-slate-400 group-hover:text-amber-600 dark:text-slate-500 dark:group-hover:text-amber-400 transition-colors shrink-0" />
           )}
@@ -401,23 +410,23 @@ export const DispatchOrderFlatRow: React.FC<DispatchOrderFlatRowProps> = ({
       </td>
 
       {/* 3. KHÁCH HÀNG / ĐỐI TÁC */}
-      <td className="px-4 py-3 align-middle font-medium text-industrial-900 dark:text-white overflow-hidden">
+      <td className="px-4 py-3 align-middle font-medium text-industrial-900 dark:text-white min-w-[165px] max-w-[230px]">
         <div className="line-clamp-2 break-words" title={customerText}>
           {customerText}
         </div>
       </td>
 
       {/* 4. MẶT HÀNG */}
-      <td className="px-4 py-3 align-middle font-semibold text-slate-700 dark:text-slate-200 overflow-hidden">
+      <td className="px-4 py-3 align-middle font-semibold text-slate-700 dark:text-slate-200 min-w-[110px] max-w-[155px]">
         <div className="line-clamp-2 break-words" title={materialText}>
           {materialText}
         </div>
       </td>
 
       {/* 5. NGHIỆP VỤ */}
-      <td className="px-4 py-3 align-middle text-center whitespace-nowrap overflow-hidden">
+      <td className="px-4 py-3 align-middle text-center w-px min-w-[105px] whitespace-nowrap">
         <span
-          className={`inline-block max-w-full truncate whitespace-nowrap text-[10px] font-bold px-2 py-0.5 rounded-full border ${getDispatchOperationBadge(opType)}`}
+          className={`inline-block whitespace-nowrap text-[10px] font-bold px-2 py-0.5 rounded-full border ${getDispatchOperationBadge(opType)}`}
           title={opType || opLabel}
         >
           {opLabel}
@@ -425,64 +434,66 @@ export const DispatchOrderFlatRow: React.FC<DispatchOrderFlatRowProps> = ({
       </td>
 
       {/* 6. BIỂN SỐ XE */}
-      <td className="px-4 py-3 align-middle whitespace-nowrap overflow-hidden">
-        {orderTrips.length === 0 ? (
-          <span className="text-[11px] italic text-slate-400 dark:text-slate-500">
-            Chưa có xe
-          </span>
-        ) : (
-          <div className="flex items-center gap-1.5 flex-nowrap">
-            {visibleTrips.map((trip) => {
-              const weighStatus = getTripWeighStatus(trip);
-              return (
+      <td className="px-4 py-3 align-middle w-full min-w-[280px]">
+        <div ref={vehiclesCellRef} className="w-full">
+          {orderTrips.length === 0 ? (
+            <span className="text-[11px] italic text-slate-400 dark:text-slate-500 whitespace-nowrap">
+              Chưa có xe
+            </span>
+          ) : (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {visibleTrips.map((trip) => {
+                const weighStatus = getTripWeighStatus(trip);
+                return (
+                  <button
+                    key={trip.id}
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelectTrip(trip);
+                    }}
+                    className="inline-flex items-center gap-1.5 font-mono font-bold text-xs text-industrial-900 dark:text-white bg-slate-100 dark:bg-industrial-800 hover:bg-amber-50 dark:hover:bg-amber-950/50 px-2 py-0.5 rounded border border-slate-300 dark:border-industrial-700 hover:border-amber-400 dark:hover:border-amber-600 transition whitespace-nowrap"
+                    title={`${trip.plateNumber} · ${trip.driverName || 'Tài xế vãng lai'} · ${weighStatus.label} (#1: ${formatWeight(trip.firstWeight)} | #2: ${formatWeight(trip.secondWeight)} | Hàng: ${formatWeight(trip.netWeight)}) — Bấm để xem chi tiết`}
+                  >
+                    <span className={`w-2 h-2 rounded-full shrink-0 ${weighStatus.dotClass}`} />
+                    <span>{trip.plateNumber}</span>
+                  </button>
+                );
+              })}
+
+              {remainingCount > 0 && (
                 <button
-                  key={trip.id}
                   type="button"
+                  data-vehicle-popover-trigger="true"
                   onClick={(e) => {
                     e.stopPropagation();
-                    onSelectTrip(trip);
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    onTogglePopover(order, {
+                      top: rect.top,
+                      bottom: rect.bottom,
+                      left: rect.left,
+                      right: rect.right,
+                    });
                   }}
-                  className="inline-flex items-center gap-1.5 font-mono font-bold text-xs text-industrial-900 dark:text-white bg-slate-100 dark:bg-industrial-800 hover:bg-amber-50 dark:hover:bg-amber-950/50 px-2 py-0.5 rounded border border-slate-300 dark:border-industrial-700 hover:border-amber-400 dark:hover:border-amber-600 transition whitespace-nowrap"
-                  title={`${trip.plateNumber} · ${trip.driverName || 'Tài xế vãng lai'} · ${weighStatus.label} (#1: ${formatWeight(trip.firstWeight)} | #2: ${formatWeight(trip.secondWeight)} | Hàng: ${formatWeight(trip.netWeight)}) — Bấm để xem chi tiết`}
+                  aria-expanded={isPopoverOpen}
+                  className={`inline-flex items-center gap-1 font-bold text-[11px] px-2 py-0.5 rounded border transition whitespace-nowrap ${
+                    isPopoverOpen
+                      ? 'bg-amber-600 text-white border-amber-600 shadow-sm'
+                      : 'bg-amber-50 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-700 hover:bg-amber-100 dark:hover:bg-amber-900/80'
+                  }`}
+                  title={`Xem toàn bộ ${orderTrips.length} xe của lệnh ${commandCodeText}`}
                 >
-                  <span className={`w-2 h-2 rounded-full shrink-0 ${weighStatus.dotClass}`} />
-                  <span>{trip.plateNumber}</span>
+                  <span>+{remainingCount} xe</span>
+                  <ChevronDown className={`w-3 h-3 transition-transform ${isPopoverOpen ? 'rotate-180' : ''}`} />
                 </button>
-              );
-            })}
-
-            {remainingCount > 0 && (
-              <button
-                type="button"
-                data-vehicle-popover-trigger="true"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  onTogglePopover(order, {
-                    top: rect.top,
-                    bottom: rect.bottom,
-                    left: rect.left,
-                    right: rect.right,
-                  });
-                }}
-                aria-expanded={isPopoverOpen}
-                className={`inline-flex items-center gap-1 font-bold text-[11px] px-2 py-0.5 rounded border transition whitespace-nowrap ${
-                  isPopoverOpen
-                    ? 'bg-amber-600 text-white border-amber-600 shadow-sm'
-                    : 'bg-amber-50 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-700 hover:bg-amber-100 dark:hover:bg-amber-900/80'
-                }`}
-                title={`Xem toàn bộ ${orderTrips.length} xe của lệnh ${commandCodeText}`}
-              >
-                <span>+{remainingCount} xe</span>
-                <ChevronDown className={`w-3 h-3 transition-transform ${isPopoverOpen ? 'rotate-180' : ''}`} />
-              </button>
-            )}
-          </div>
-        )}
+              )}
+            </div>
+          )}
+        </div>
       </td>
 
       {/* 7. SẢN LƯỢNG (KG) */}
-      <td className="px-4 py-3 align-middle text-right font-mono whitespace-nowrap overflow-hidden">
+      <td className="px-4 py-3 align-middle text-right font-mono w-px min-w-[155px] whitespace-nowrap">
         <span className="font-bold text-emerald-600 dark:text-emerald-400">
           {formatKgNumber(weighedKg)}
         </span>
@@ -493,7 +504,7 @@ export const DispatchOrderFlatRow: React.FC<DispatchOrderFlatRowProps> = ({
       </td>
 
       {/* 8. THAO TÁC */}
-      <td className="px-4 py-3 align-middle text-center whitespace-nowrap overflow-hidden">
+      <td className="px-4 py-3 align-middle text-center w-px min-w-[195px] whitespace-nowrap">
         {statusFilter === 'ACTIVE' && order.status !== 'COMPLETED' ? (
           <div className="inline-flex items-center justify-center gap-1.5">
             <button
