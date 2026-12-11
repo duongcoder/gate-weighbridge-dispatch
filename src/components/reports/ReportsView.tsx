@@ -86,11 +86,16 @@ function toLocalIsoDate(d: Date): string {
 
 export const ReportsView: React.FC = () => {
   // Filter States (local YYYY-MM-DD, tránh lệch múi giờ UTC)
+  // Mặc định hiển thị đủ 30 ngày gần nhất tính cả ngày hiện tại (today - 29 ngày -> today).
   const now = new Date();
-  const firstDayOfMonth = toLocalIsoDate(new Date(now.getFullYear(), now.getMonth(), 1));
   const todayStr = toLocalIsoDate(now);
+  const firstDayOfMonth = toLocalIsoDate(new Date(now.getFullYear(), now.getMonth(), 1));
+  const sevenDaysAgoStr = toLocalIsoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7));
+  const thirtyDaysAgoStr = toLocalIsoDate(
+    new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29)
+  );
 
-  const [tuNgay, setTuNgay] = useState<string>(firstDayOfMonth);
+  const [tuNgay, setTuNgay] = useState<string>(thirtyDaysAgoStr);
   const [denNgay, setDenNgay] = useState<string>(todayStr);
   const [nghiepVu, setNghiepVu] = useState<string>('Tất cả');
   const [searchInput, setSearchInput] = useState<string>('');
@@ -196,9 +201,7 @@ export const ReportsView: React.FC = () => {
   };
 
   const handlePreset7Days = () => {
-    const d = new Date();
-    d.setDate(d.getDate() - 7);
-    setTuNgay(toLocalIsoDate(d));
+    setTuNgay(sevenDaysAgoStr);
     setDenNgay(todayStr);
     setPageIndex(1);
   };
@@ -208,6 +211,10 @@ export const ReportsView: React.FC = () => {
     setDenNgay(todayStr);
     setPageIndex(1);
   };
+
+  const isPresetToday = tuNgay === todayStr && denNgay === todayStr;
+  const isPreset7Days = tuNgay === sevenDaysAgoStr && denNgay === todayStr;
+  const isPresetThisMonth = tuNgay === firstDayOfMonth && denNgay === todayStr;
 
   // Xuất file Excel thật (.xlsx) bằng SheetJS — nạp động thư viện, mỗi trường tách bạch một cột
   const handleExportExcel = async () => {
@@ -284,7 +291,7 @@ export const ReportsView: React.FC = () => {
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, 'NhatKyCan');
 
-    const dateFormatted = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    const dateFormatted = toLocalIsoDate(new Date()).replace(/-/g, '');
     XLSX.writeFile(workbook, `BaoCao_TramCan_${dateFormatted}.xlsx`);
   };
 
@@ -367,21 +374,33 @@ export const ReportsView: React.FC = () => {
               <button
                 type="button"
                 onClick={handlePresetToday}
-                className="px-2.5 py-1 text-xs font-semibold rounded-md border border-slate-200 dark:border-industrial-700 bg-white dark:bg-industrial-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-industrial-700 transition"
+                className={`px-2.5 py-1 text-xs font-semibold rounded-md border transition ${
+                  isPresetToday
+                    ? 'border-amber-500 bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-600'
+                    : 'border-slate-200 dark:border-industrial-700 bg-white dark:bg-industrial-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-industrial-700'
+                }`}
               >
                 Hôm nay
               </button>
               <button
                 type="button"
                 onClick={handlePreset7Days}
-                className="px-2.5 py-1 text-xs font-semibold rounded-md border border-slate-200 dark:border-industrial-700 bg-white dark:bg-industrial-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-industrial-700 transition"
+                className={`px-2.5 py-1 text-xs font-semibold rounded-md border transition ${
+                  isPreset7Days
+                    ? 'border-amber-500 bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-600'
+                    : 'border-slate-200 dark:border-industrial-700 bg-white dark:bg-industrial-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-industrial-700'
+                }`}
               >
                 7 ngày qua
               </button>
               <button
                 type="button"
                 onClick={handlePresetThisMonth}
-                className="px-2.5 py-1 text-xs font-semibold rounded-md border border-slate-200 dark:border-industrial-700 bg-white dark:bg-industrial-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-industrial-700 transition"
+                className={`px-2.5 py-1 text-xs font-semibold rounded-md border transition ${
+                  isPresetThisMonth
+                    ? 'border-amber-500 bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-600'
+                    : 'border-slate-200 dark:border-industrial-700 bg-white dark:bg-industrial-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-industrial-700'
+                }`}
               >
                 Tháng này
               </button>
