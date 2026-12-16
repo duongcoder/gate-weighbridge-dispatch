@@ -597,23 +597,25 @@ export const ReportsView: React.FC = () => {
         </div>
 
         <div className="overflow-x-auto w-full">
-          <table className="w-full min-w-[1320px] text-left text-xs border-collapse">
+          <table className="w-full min-w-[1160px] text-left text-xs border-collapse">
             <thead>
               <tr className="bg-slate-50 dark:bg-industrial-950 border-b border-slate-200 dark:border-industrial-800 text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">
-                <th className="py-2.5 px-3 text-center w-12 min-w-[48px] whitespace-nowrap">STT</th>
-                <th className="py-2.5 px-3 min-w-[100px] whitespace-nowrap">Số Phiếu</th>
-                <th className="py-2.5 px-3 min-w-[120px] whitespace-nowrap">Ngày Giờ</th>
-                <th className="py-2.5 px-3 min-w-[110px] whitespace-nowrap">Biển Số Xe</th>
-                <th className="py-2.5 px-3 min-w-[150px] whitespace-nowrap">Bên Mua</th>
-                <th className="py-2.5 px-3 min-w-[140px] whitespace-nowrap">Bên Bán</th>
-                <th className="py-2.5 px-3 min-w-[140px] whitespace-nowrap">Hàng Hóa</th>
-                <th className="py-2.5 px-3 min-w-[100px] text-center whitespace-nowrap">Nghiệp Vụ</th>
-                <th className="py-2.5 px-3 min-w-[85px] text-right whitespace-nowrap">Tổng</th>
-                <th className="py-2.5 px-3 min-w-[85px] text-right whitespace-nowrap">Bì</th>
-                <th className="py-2.5 px-3 min-w-[90px] text-right text-emerald-600 dark:text-emerald-400 whitespace-nowrap">Hàng</th>
-                <th className="py-2.5 px-3 min-w-[110px] whitespace-nowrap">Cân Viên</th>
-                <th className="py-2.5 px-3 text-center w-20 min-w-[80px] whitespace-nowrap print:hidden">Thao Tác</th>
-                <th className="py-2.5 px-3 text-center w-[180px] min-w-[175px] whitespace-nowrap print:hidden">Tiến Trình</th>
+                <th className="py-2.5 px-2 text-center w-10 min-w-[40px] whitespace-nowrap">STT</th>
+                <th className="py-2.5 px-2.5 min-w-[88px] whitespace-nowrap">Số Phiếu</th>
+                <th className="py-2.5 px-2.5 min-w-[108px] whitespace-nowrap">Ngày Giờ</th>
+                <th className="py-2.5 px-2.5 min-w-[94px] whitespace-nowrap">Biển Số Xe</th>
+                <th className="py-2.5 px-2.5 w-[155px] xl:w-[185px] whitespace-nowrap">Bên Mua</th>
+                <th className="py-2.5 px-2.5 w-[155px] xl:w-[185px] whitespace-nowrap">Bên Bán</th>
+                <th className="py-2.5 px-2.5 w-[135px] xl:w-[165px] whitespace-nowrap">Hàng Hóa</th>
+                <th className="py-2.5 px-2 min-w-[82px] text-center whitespace-nowrap">Nghiệp Vụ</th>
+                <th className="py-2.5 px-2.5 min-w-[70px] text-right whitespace-nowrap">Tổng</th>
+                <th className="py-2.5 px-2.5 min-w-[66px] text-right whitespace-nowrap">Bì</th>
+                <th className="py-2.5 px-2.5 min-w-[76px] text-right text-emerald-600 dark:text-emerald-400 whitespace-nowrap">Hàng</th>
+                <th className="py-2.5 px-2.5 min-w-[90px] whitespace-nowrap">Cân Viên</th>
+                <th className="py-2.5 px-2 text-center w-14 min-w-[56px] whitespace-nowrap print:hidden">Thao Tác</th>
+                <th className="py-2.5 px-2.5 text-center w-[172px] min-w-[172px] whitespace-nowrap sticky right-0 z-20 bg-slate-50 dark:bg-industrial-950 border-l border-slate-200 dark:border-industrial-800 print:hidden">
+                  Tiến Trình
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-industrial-800/80">
@@ -626,51 +628,59 @@ export const ReportsView: React.FC = () => {
                 </tr>
               ) : (
                 summary.items.map((it, idx) => (
-                  <tr 
+                  <tr
                     key={it.soPhieu}
-                    className="hover:bg-slate-50/80 dark:hover:bg-industrial-800/50 transition-colors"
+                    className="group hover:bg-slate-50/80 dark:hover:bg-industrial-800/50 transition-colors"
                   >
-                    <td className="py-2.5 px-3 align-middle text-center font-mono text-slate-400 whitespace-nowrap">
+                    <td className="py-2.5 px-2 align-middle text-center font-mono text-slate-400 whitespace-nowrap">
                       {idx + 1 + (pageIndex - 1) * pageSize}
                     </td>
-                    <td className="py-2.5 px-3 align-middle font-mono font-bold text-amber-600 dark:text-amber-400 whitespace-nowrap">
+                    <td className="py-2.5 px-2.5 align-middle font-mono font-bold text-amber-600 dark:text-amber-400 whitespace-nowrap">
                       {it.soPhieu}
                     </td>
-                    <td className="py-2.5 px-3 align-middle text-slate-600 dark:text-slate-300 font-mono text-[11px] whitespace-nowrap">
+                    <td className="py-2.5 px-2.5 align-middle text-slate-600 dark:text-slate-300 font-mono text-[11px] whitespace-nowrap">
                       {new Date(it.ngayGioCan).toLocaleDateString('vi-VN')} {new Date(it.ngayGioCan).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
                     </td>
-                    <td className="py-2.5 px-3 align-middle whitespace-nowrap">
+                    <td className="py-2.5 px-2.5 align-middle whitespace-nowrap">
                       <span className="inline-block whitespace-nowrap font-mono font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-industrial-800 border border-slate-200 dark:border-industrial-700 text-industrial-900 dark:text-white">
                         {it.bienSoXe}
                       </span>
                     </td>
-                    <td className="py-2.5 px-3 align-middle font-medium text-industrial-900 dark:text-white min-w-[150px] max-w-[260px] xl:max-w-[360px] truncate" title={it.buyer || ''}>
-                      {it.buyer || '---'}
+                    <td className="py-2.5 px-2.5 align-middle font-medium text-industrial-900 dark:text-white max-w-[155px] xl:max-w-[185px]" title={it.buyer || ''}>
+                      <span className="block max-w-[155px] xl:max-w-[185px] overflow-hidden text-ellipsis whitespace-nowrap truncate">
+                        {it.buyer || '---'}
+                      </span>
                     </td>
-                    <td className="py-2.5 px-3 align-middle text-slate-600 dark:text-slate-400 min-w-[140px] max-w-[240px] xl:max-w-[320px] truncate" title={it.seller || ''}>
-                      {it.seller || '---'}
+                    <td className="py-2.5 px-2.5 align-middle text-slate-600 dark:text-slate-400 max-w-[155px] xl:max-w-[185px]" title={it.seller || ''}>
+                      <span className="block max-w-[155px] xl:max-w-[185px] overflow-hidden text-ellipsis whitespace-nowrap truncate">
+                        {it.seller || '---'}
+                      </span>
                     </td>
-                    <td className="py-2.5 px-3 align-middle text-slate-700 dark:text-slate-300 min-w-[140px] max-w-[240px] xl:max-w-[320px] truncate" title={it.hangHoa}>
-                      {it.hangHoa}
+                    <td className="py-2.5 px-2.5 align-middle text-slate-700 dark:text-slate-300 max-w-[135px] xl:max-w-[165px]" title={it.hangHoa}>
+                      <span className="block max-w-[135px] xl:max-w-[165px] overflow-hidden text-ellipsis whitespace-nowrap truncate">
+                        {it.hangHoa}
+                      </span>
                     </td>
-                    <td className="py-2.5 px-3 align-middle text-center whitespace-nowrap">
+                    <td className="py-2.5 px-2 align-middle text-center whitespace-nowrap">
                       <span className={`inline-block whitespace-nowrap text-[10px] font-bold px-2 py-0.5 rounded-full border ${getOperationBadge(it.nghiepVu)}`}>
                         {it.nghiepVu}
                       </span>
                     </td>
-                    <td className="py-2.5 px-3 align-middle text-right font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                    <td className="py-2.5 px-2.5 align-middle text-right font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
                       {formatWeightKg(it.khoiLuongGross, false)}
                     </td>
-                    <td className="py-2.5 px-3 align-middle text-right font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                    <td className="py-2.5 px-2.5 align-middle text-right font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
                       {formatWeightKg(it.khoiLuongTare, false)}
                     </td>
-                    <td className="py-2.5 px-3 align-middle text-right font-mono font-black text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                    <td className="py-2.5 px-2.5 align-middle text-right font-mono font-black text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
                       {formatWeightKg(it.khoiLuongNet)}
                     </td>
-                    <td className="py-2.5 px-3 align-middle text-slate-500 dark:text-slate-400 text-[11px] min-w-[110px] max-w-[160px] truncate whitespace-nowrap" title={it.nguoiCan}>
-                      {it.nguoiCan}
+                    <td className="py-2.5 px-2.5 align-middle text-slate-500 dark:text-slate-400 text-[11px] max-w-[115px] whitespace-nowrap" title={it.nguoiCan}>
+                      <span className="block max-w-[115px] overflow-hidden text-ellipsis whitespace-nowrap truncate">
+                        {it.nguoiCan}
+                      </span>
                     </td>
-                    <td className="py-2.5 px-3 align-middle text-center w-20 whitespace-nowrap print:hidden">
+                    <td className="py-2.5 px-2 align-middle text-center w-14 whitespace-nowrap print:hidden">
                       <div className="flex items-center justify-center">
                         <button
                           type="button"
@@ -682,7 +692,7 @@ export const ReportsView: React.FC = () => {
                         </button>
                       </div>
                     </td>
-                    <td className="py-2 px-2.5 align-middle w-[180px] min-w-[175px] text-center whitespace-nowrap print:hidden">
+                    <td className="py-2 px-2.5 align-middle w-[172px] min-w-[172px] text-center whitespace-nowrap sticky right-0 z-10 bg-white dark:bg-industrial-900 group-hover:bg-slate-50 dark:group-hover:bg-industrial-800 border-l border-slate-200 dark:border-industrial-800 transition-colors print:hidden">
                       <TripTimelineStepper
                         steps={it.steps && it.steps.length === 4 ? it.steps : buildReportFallbackSteps(it)}
                         warehouseScanLogs={it.warehouseScanLogs}
