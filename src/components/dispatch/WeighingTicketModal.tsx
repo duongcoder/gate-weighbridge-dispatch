@@ -138,12 +138,8 @@ export const WeighingTicketModal: React.FC<WeighingTicketModalProps> = ({
               {/* Logistics & Vehicle Info Grid */}
               <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 border border-black p-3 rounded bg-gray-50/50">
                 <div>
-                  <span className="text-gray-600">Biển số xe đầu kéo:</span>{' '}
+                  <span className="text-gray-600">Biển số xe:</span>{' '}
                   <span className="font-mono font-black text-sm text-black">{trip.plateNumber}</span>
-                </div>
-                <div>
-                  <span className="text-gray-600">Cấp cành:</span>{' '}
-                  <span className="font-mono font-bold">{vehicle?.trailerPlate || 'Không có'}</span>
                 </div>
                 <div>
                   <span className="text-gray-600">Họ tên lái xe:</span>{' '}

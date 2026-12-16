@@ -34,7 +34,6 @@ export const VehicleModal: React.FC<VehicleModalProps> = ({
 }) => {
   const [cardNo, setCardNo] = useState('');
   const [plateNumber, setPlateNumber] = useState('');
-  const [trailerPlate, setTrailerPlate] = useState('');
   const [driverName, setDriverName] = useState('');
   const [driverPhone, setDriverPhone] = useState('');
   const [transportCompany, setTransportCompany] = useState('');
@@ -45,10 +44,6 @@ export const VehicleModal: React.FC<VehicleModalProps> = ({
   // Gợi ý lịch sử: trích xuất giá trị unique từ các phương tiện đã có trong store
   const plateSuggestions = useMemo(
     () => Array.from(new Set(vehicles.map((v) => (v.plateNumber || '').trim()).filter(Boolean))).sort(),
-    [vehicles]
-  );
-  const trailerSuggestions = useMemo(
-    () => Array.from(new Set(vehicles.map((v) => (v.trailerPlate || '').trim()).filter(Boolean))).sort(),
     [vehicles]
   );
   const companySuggestions = useMemo(
@@ -64,7 +59,6 @@ export const VehicleModal: React.FC<VehicleModalProps> = ({
     if (initialData) {
       setCardNo(initialData.cardNo || '');
       setPlateNumber(initialData.plateNumber);
-      setTrailerPlate(initialData.trailerPlate || '');
       setDriverName(initialData.driverName);
       setDriverPhone(initialData.driverPhone || '');
       setTransportCompany(initialData.transportCompany);
@@ -72,7 +66,6 @@ export const VehicleModal: React.FC<VehicleModalProps> = ({
     } else {
       setCardNo('');
       setPlateNumber('');
-      setTrailerPlate('');
       setDriverName('');
       setDriverPhone('');
       setTransportCompany('');
@@ -95,7 +88,7 @@ export const VehicleModal: React.FC<VehicleModalProps> = ({
       onUpdate(initialData.id, {
         cardNo: autoCardNo,
         plateNumber: cleanPlate,
-        trailerPlate: trailerPlate.trim().toUpperCase() || undefined,
+        trailerPlate: initialData.trailerPlate ?? '',
         driverName: driverName.trim(),
         driverPhone: driverPhone.trim(),
         transportCompany: transportCompany.trim(),
@@ -106,7 +99,7 @@ export const VehicleModal: React.FC<VehicleModalProps> = ({
       onSave({
         cardNo: autoCardNo,
         plateNumber: cleanPlate,
-        trailerPlate: trailerPlate.trim().toUpperCase() || undefined,
+        trailerPlate: '',
         driverName: driverName.trim(),
         driverPhone: driverPhone.trim(),
         transportCompany: transportCompany.trim(),
@@ -132,11 +125,11 @@ export const VehicleModal: React.FC<VehicleModalProps> = ({
       maxWidth="lg"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Biển số xe, Cấp cành & Đơn vị vận chuyển */}
+        {/* Biển số xe & Đơn vị vận chuyển */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
+          <div className="sm:col-span-2">
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">
-              Biển Số Xe Đầu Kéo / Xe Tải
+              Biển Số Xe
             </label>
             <ComboboxInput
               required
@@ -145,19 +138,6 @@ export const VehicleModal: React.FC<VehicleModalProps> = ({
               onChange={(v) => setPlateNumber(v.toUpperCase())}
               options={plateSuggestions}
               placeholder="VD: 29H-123.45"
-              inputClassName="w-full px-3 py-2 text-sm font-mono font-bold rounded-lg border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none uppercase"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">
-              Cấp Cành
-            </label>
-            <ComboboxInput
-              value={trailerPlate}
-              onChange={(v) => setTrailerPlate(v.toUpperCase())}
-              options={trailerSuggestions}
-              placeholder="VD: CC1"
               inputClassName="w-full px-3 py-2 text-sm font-mono font-bold rounded-lg border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none uppercase"
             />
           </div>

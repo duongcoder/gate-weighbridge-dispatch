@@ -35,8 +35,7 @@ export const VehicleTable: React.FC<VehicleTableProps> = ({
         const matchesCard = (veh.cardNo || '').toLowerCase().includes(q);
         const matchesDriver = (veh.driverName || '').toLowerCase().includes(q);
         const matchesCompany = (veh.transportCompany || '').toLowerCase().includes(q);
-        const matchesTrailer = (veh.trailerPlate || '').toLowerCase().includes(q);
-        if (!matchesPlate && !matchesCard && !matchesDriver && !matchesCompany && !matchesTrailer) {
+        if (!matchesPlate && !matchesCard && !matchesDriver && !matchesCompany) {
           return false;
         }
       }
@@ -96,29 +95,27 @@ export const VehicleTable: React.FC<VehicleTableProps> = ({
       {/* Desktop High-Density Table */}
       <div className="hidden md:block bg-white dark:bg-industrial-900 rounded-xl border border-slate-300/90 dark:border-industrial-800 shadow-sm overflow-hidden">
         <div className="overflow-x-auto w-full">
-        <table className="w-full table-fixed text-left border-collapse text-xs min-w-[920px]">
+        <table className="w-full table-fixed text-left border-collapse text-xs min-w-[860px]">
           <colgroup>
-            <col className="w-[13%] min-w-[130px]" />
-            <col className="w-[10%] min-w-[105px]" />
-            <col className="w-[23%] min-w-[195px]" />
-            <col className="w-[23%] min-w-[185px]" />
-            <col className="w-[17%] min-w-[175px]" />
-            <col className="w-[14%] min-w-[130px]" />
+            <col className="w-[15%] min-w-[140px]" />
+            <col className="w-[26%] min-w-[210px]" />
+            <col className="w-[26%] min-w-[200px]" />
+            <col className="w-[18%] min-w-[175px]" />
+            <col className="w-[15%] min-w-[130px]" />
           </colgroup>
           <thead>
             <tr className="border-b border-slate-300 dark:border-industrial-800 divide-x divide-slate-300 dark:divide-industrial-800 bg-slate-100/90 dark:bg-industrial-950 text-slate-600 dark:text-slate-400 font-semibold uppercase tracking-wider">
-              <th className="px-4 py-3 w-[13%] min-w-[130px] whitespace-nowrap">Biển Số Xe</th>
-              <th className="px-4 py-3 w-[10%] min-w-[105px] whitespace-nowrap">Cấp Cành</th>
-              <th className="px-4 py-3 w-[23%] min-w-[195px] whitespace-nowrap">Lái Xe & Liên Hệ</th>
-              <th className="px-4 py-3 w-[23%] min-w-[185px] whitespace-nowrap">Đơn Vị Vận Tải</th>
-              <th className="px-4 py-3 w-[17%] min-w-[175px] text-center whitespace-nowrap">Trạng Thái</th>
-              <th className="px-4 py-3 w-[14%] min-w-[130px] text-center whitespace-nowrap">Thao Tác</th>
+              <th className="px-4 py-3 w-[15%] min-w-[140px] whitespace-nowrap">Biển Số Xe</th>
+              <th className="px-4 py-3 w-[26%] min-w-[210px] whitespace-nowrap">Lái Xe & Liên Hệ</th>
+              <th className="px-4 py-3 w-[26%] min-w-[200px] whitespace-nowrap">Đơn Vị Vận Tải</th>
+              <th className="px-4 py-3 w-[18%] min-w-[175px] text-center whitespace-nowrap">Trạng Thái</th>
+              <th className="px-4 py-3 w-[15%] min-w-[130px] text-center whitespace-nowrap">Thao Tác</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-300/75 dark:divide-industrial-800">
             {filteredVehicles.length === 0 ? (
               <tr>
-                <td colSpan={6} className="p-8 text-center text-slate-400 dark:text-slate-500">
+                <td colSpan={5} className="p-8 text-center text-slate-400 dark:text-slate-500">
                   Không tìm thấy xe nào phù hợp với bộ lọc.
                 </td>
               </tr>
@@ -139,9 +136,6 @@ export const VehicleTable: React.FC<VehicleTableProps> = ({
                       <div className="font-mono font-black text-sm text-industrial-900 dark:text-white bg-slate-100 dark:bg-industrial-800 px-2 py-0.5 rounded border border-slate-300 dark:border-industrial-700 inline-block whitespace-nowrap">
                         {veh.plateNumber || '---'}
                       </div>
-                    </td>
-                    <td className="px-4 py-3 font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap truncate overflow-hidden" title={veh.trailerPlate || ''}>
-                      {veh.trailerPlate || '---'}
                     </td>
                     <td className="px-4 py-3 overflow-hidden">
                       <div className="font-medium text-industrial-900 dark:text-white truncate" title={veh.driverName || ''}>
