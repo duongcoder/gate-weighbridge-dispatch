@@ -176,27 +176,29 @@ export const CommandModal: React.FC<CommandModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title={
-        <div className="flex items-center gap-2">
-          {initialData ? <FileEdit className="w-5 h-5 text-amber-500" /> : <FilePlus2 className="w-5 h-5 text-amber-500" />}
+        <>
+          <span className="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+            {initialData ? <FileEdit className="w-6 h-6" /> : <FilePlus2 className="w-6 h-6" />}
+          </span>
           <span>{initialData ? `Chỉnh Sửa Lệnh: ${initialData.code}` : 'Tạo Lệnh Vận Chuyển Mới'}</span>
-        </div>
+        </>
       }
       subtitle="Thiết lập chỉ tiêu khối lượng và tuyến hàng cho trạm cân"
-      maxWidth="lg"
+      maxWidth="2xl"
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-5">
         {errorMsg && (
-          <div className="flex items-start gap-2 p-3 rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 text-xs text-red-700 dark:text-red-300">
-            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 text-sm text-red-700 dark:text-red-300">
+            <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
             <span>{errorMsg}</span>
           </div>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
           {/* Code */}
           <div>
-            <div className="flex items-center justify-between mb-1">
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">
                 Mã Lệnh Điều Động
               </label>
               <LengthCounter currentLength={code.length} maxLength={COMMAND_FIELD_LIMITS.code} />
@@ -207,7 +209,7 @@ export const CommandModal: React.FC<CommandModalProps> = ({
               value={code}
               onChange={(v) => setCode(v.toUpperCase())}
               options={codeSuggestions}
-              inputClassName="w-full px-3 py-2 text-sm font-mono font-bold rounded-lg border border-slate-300 dark:border-industrial-700 bg-slate-50 dark:bg-industrial-950 text-industrial-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none"
+              inputClassName="w-full h-12 min-h-[48px] px-4 text-base font-mono font-bold rounded-xl border border-slate-300 dark:border-industrial-700 bg-slate-50 dark:bg-industrial-950 text-industrial-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none"
               placeholder="CMD-108"
             />
             <LengthLimitHint currentLength={code.length} maxLength={COMMAND_FIELD_LIMITS.code} />
@@ -215,7 +217,7 @@ export const CommandModal: React.FC<CommandModalProps> = ({
 
           {/* Type */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               Loại Nghiệp Vụ
             </label>
             <SelectDropdown
@@ -229,8 +231,8 @@ export const CommandModal: React.FC<CommandModalProps> = ({
 
         {/* Customer */}
         <div>
-          <div className="flex items-center justify-between mb-1">
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+          <div className="flex items-center justify-between mb-1.5">
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">
               Bên Mua
             </label>
             <LengthCounter currentLength={customer.length} maxLength={COMMAND_FIELD_LIMITS.customer} />
@@ -241,17 +243,17 @@ export const CommandModal: React.FC<CommandModalProps> = ({
             value={customer}
             onChange={setCustomer}
             options={customerSuggestions}
-            inputClassName="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none"
+            inputClassName="w-full h-12 min-h-[48px] px-4 text-base rounded-xl border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none"
             placeholder="VD: Công ty Xi Măng Vicem Hoàng Thạch"
           />
           <LengthLimitHint currentLength={customer.length} maxLength={COMMAND_FIELD_LIMITS.customer} />
         </div>
 
         {/* Seller & Depot */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
           <div>
-            <div className="flex items-center justify-between mb-1">
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">
                 Bên Bán
               </label>
               <LengthCounter currentLength={seller.length} maxLength={COMMAND_FIELD_LIMITS.seller} />
@@ -261,15 +263,15 @@ export const CommandModal: React.FC<CommandModalProps> = ({
               value={seller}
               onChange={setSeller}
               options={sellerSuggestions}
-              inputClassName="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none"
+              inputClassName="w-full h-12 min-h-[48px] px-4 text-base rounded-xl border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none"
               placeholder="VD: Công ty Khoáng Sản ABC"
             />
             <LengthLimitHint currentLength={seller.length} maxLength={COMMAND_FIELD_LIMITS.seller} />
           </div>
 
           <div>
-            <div className="flex items-center justify-between mb-1">
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">
                 Kho Bãi
               </label>
               <LengthCounter currentLength={depot.length} maxLength={COMMAND_FIELD_LIMITS.depot} />
@@ -279,7 +281,7 @@ export const CommandModal: React.FC<CommandModalProps> = ({
               value={depot}
               onChange={setDepot}
               options={depotSuggestions}
-              inputClassName="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none"
+              inputClassName="w-full h-12 min-h-[48px] px-4 text-base rounded-xl border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none"
               placeholder="VD: Kho 1"
             />
             <LengthLimitHint currentLength={depot.length} maxLength={COMMAND_FIELD_LIMITS.depot} />
@@ -287,10 +289,10 @@ export const CommandModal: React.FC<CommandModalProps> = ({
         </div>
 
         {/* Material & Target Weight */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
           <div>
-            <div className="flex items-center justify-between mb-1">
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">
                 Loại Hàng Hóa / Vật Tư
               </label>
               <LengthCounter currentLength={material.length} maxLength={COMMAND_FIELD_LIMITS.material} />
@@ -301,14 +303,14 @@ export const CommandModal: React.FC<CommandModalProps> = ({
               value={material}
               onChange={setMaterial}
               options={materialSuggestions}
-              inputClassName="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none"
+              inputClassName="w-full h-12 min-h-[48px] px-4 text-base rounded-xl border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none"
               placeholder="VD: Thép cuộn D10, Cát san lấp..."
             />
             <LengthLimitHint currentLength={material.length} maxLength={COMMAND_FIELD_LIMITS.material} />
           </div>
 
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               Khối Lượng Kế Hoạch (kg)
             </label>
             <input
@@ -318,7 +320,7 @@ export const CommandModal: React.FC<CommandModalProps> = ({
               required
               value={targetWeight}
               onChange={(e) => setTargetWeight(parseFloat(e.target.value) || 0)}
-              className="w-full px-3 py-2 text-sm font-mono font-bold rounded-lg border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none"
+              className="w-full h-12 min-h-[48px] px-4 text-base font-mono font-bold rounded-xl border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none"
               placeholder="100000"
             />
           </div>
@@ -326,7 +328,7 @@ export const CommandModal: React.FC<CommandModalProps> = ({
 
         {/* Status */}
         <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">
+          <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
             Trạng Thái Lệnh
           </label>
           <SelectDropdown
@@ -338,8 +340,8 @@ export const CommandModal: React.FC<CommandModalProps> = ({
 
         {/* Notes */}
         <div>
-          <div className="flex items-center justify-between mb-1">
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+          <div className="flex items-center justify-between mb-1.5">
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">
               Ghi Chú
             </label>
             <LengthCounter currentLength={notes.length} maxLength={COMMAND_FIELD_LIMITS.notes} />
@@ -349,28 +351,28 @@ export const CommandModal: React.FC<CommandModalProps> = ({
             maxLength={COMMAND_FIELD_LIMITS.notes}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none"
+            className="w-full px-4 py-3 text-base rounded-xl border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none"
             placeholder="VD: Ưu tiên bãi A"
           />
           <LengthLimitHint currentLength={notes.length} maxLength={COMMAND_FIELD_LIMITS.notes} />
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200 dark:border-industrial-800">
+        <div className="-mx-5 sm:-mx-7 -mb-5 sm:-mb-7 px-5 py-4 sm:px-7 sm:py-5 bg-slate-50/70 dark:bg-industrial-950/50 border-t border-slate-200 dark:border-industrial-800 flex items-center justify-end gap-3">
           <button
             type="button"
             disabled={isSubmitting}
             onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-industrial-800 rounded-lg transition disabled:opacity-50"
+            className="px-6 py-3 text-[15px] font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-industrial-800 rounded-xl transition disabled:opacity-50"
           >
             Hủy Bỏ
           </button>
           <button
             type="submit"
             disabled={isSubmitting}
-            className="flex items-center gap-2 px-5 py-2 text-sm font-bold text-white bg-amber-600 hover:bg-amber-500 active:scale-95 rounded-lg shadow transition disabled:opacity-50"
+            className="flex items-center gap-2 px-6 py-3 text-[15px] font-semibold text-white bg-amber-600 hover:bg-amber-500 active:scale-95 rounded-xl shadow transition disabled:opacity-50"
           >
-            <Save className="w-4 h-4" />
+            <Save className="w-5 h-5" />
             <span>{isSubmitting ? 'Đang Lưu...' : initialData ? 'Lưu Thay Đổi' : 'Tạo Lệnh Ngay'}</span>
           </button>
         </div>

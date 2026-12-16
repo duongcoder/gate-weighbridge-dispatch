@@ -1,7 +1,7 @@
 import React from 'react';
 import { useStore } from '../../store/dispatchStore';
 import { useAuthStore } from '../../store/authStore';
-import { FileText, Truck, Share2, Zap, BarChart3 } from 'lucide-react';
+import { FileText, CreditCard, Truck, Share2, Zap, BarChart3 } from 'lucide-react';
 
 interface MobileBottomNavProps {
   onOpenQuickCheckin: () => void;
@@ -18,6 +18,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   ).size;
 
   const canViewCommands = hasPermission('Frm_Command', 'xem');
+  const canViewCards = hasPermission('Frm_CardRegistration', 'xem') || hasPermission('Frm_CardVehicle', 'xem');
   const canViewVehicles = hasPermission('Frm_CardVehicle', 'xem');
   const canViewDispatch = hasPermission('Frm_DispatchOrder', 'xem');
   const canViewReports = hasPermission('Frm_Reports', 'baoCao') || hasPermission('Frm_Reports', 'xem') || hasPermission('Frm_WeighingTicket', 'baoCao');
@@ -39,6 +40,22 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
           >
             <FileText className="w-5 h-5 mb-0.5" />
             <span>Lệnh</span>
+          </button>
+        )}
+
+        {/* Cards Tab */}
+        {canViewCards && (
+          <button
+            type="button"
+            onClick={() => setActiveTab('CARDS')}
+            className={`flex flex-col items-center justify-center py-2 px-2 text-[11px] font-medium transition ${
+              activeTab === 'CARDS'
+                ? 'text-amber-500 font-bold'
+                : 'text-slate-500 dark:text-slate-400'
+            }`}
+          >
+            <CreditCard className="w-5 h-5 mb-0.5" />
+            <span>Thẻ</span>
           </button>
         )}
 

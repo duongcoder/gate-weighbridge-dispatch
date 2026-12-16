@@ -11,6 +11,12 @@ export const CHUC_NANG_LIST: ChucNang[] = [
     Nhom: 'Nghiệp vụ vận tải',
   },
   {
+    MaChucNang: 'Frm_CardRegistration',
+    TenChucNang: 'Đăng Ký & Cấp Phát Thẻ Từ',
+    MoTa: 'Đăng ký số thẻ, gán UID RFID và cấp phát thẻ vật lý cho phương tiện',
+    Nhom: 'Nghiệp vụ vận tải',
+  },
+  {
     MaChucNang: 'Frm_CardVehicle',
     TenChucNang: 'Quản lý Phương Tiện',
     MoTa: 'Đăng ký xe, quản lý tài xế và danh sách xe',
@@ -109,6 +115,7 @@ export const DEFAULT_PHAN_QUYEN: PhanQuyen[] = [
 
   // 2. Nhân Viên Bàn Cân (Scale Operator)
   { Id: 'pq-scale-1', VaiTroId: 'ROLE_SCALE', MaChucNang: 'Frm_Command', Xem: true, Them: false, Sua: false, Xoa: false, BaoCao: false, Gate_Id: 'GATE_01' },
+  { Id: 'pq-scale-card', VaiTroId: 'ROLE_SCALE', MaChucNang: 'Frm_CardRegistration', Xem: true, Them: false, Sua: false, Xoa: false, BaoCao: false, Gate_Id: 'GATE_01' },
   { Id: 'pq-scale-2', VaiTroId: 'ROLE_SCALE', MaChucNang: 'Frm_CardVehicle', Xem: true, Them: false, Sua: false, Xoa: false, BaoCao: false, Gate_Id: 'GATE_01' },
   { Id: 'pq-scale-3', VaiTroId: 'ROLE_SCALE', MaChucNang: 'Frm_DispatchOrder', Xem: true, Them: false, Sua: false, Xoa: false, BaoCao: true, Gate_Id: 'GATE_01' },
   { Id: 'pq-scale-4', VaiTroId: 'ROLE_SCALE', MaChucNang: 'Frm_Reports', Xem: true, Them: false, Sua: false, Xoa: false, BaoCao: true, Gate_Id: 'GATE_01' },
@@ -119,6 +126,7 @@ export const DEFAULT_PHAN_QUYEN: PhanQuyen[] = [
 
   // 3. Bảo Vệ Cổng (Gate Guard)
   { Id: 'pq-guard-1', VaiTroId: 'ROLE_GUARD', MaChucNang: 'Frm_Command', Xem: false, Them: false, Sua: false, Xoa: false, BaoCao: false, Gate_Id: 'GATE_01' },
+  { Id: 'pq-guard-card', VaiTroId: 'ROLE_GUARD', MaChucNang: 'Frm_CardRegistration', Xem: true, Them: true, Sua: true, Xoa: false, BaoCao: false, Gate_Id: 'GATE_01' },
   { Id: 'pq-guard-2', VaiTroId: 'ROLE_GUARD', MaChucNang: 'Frm_CardVehicle', Xem: true, Them: true, Sua: false, Xoa: false, BaoCao: false, Gate_Id: 'GATE_01' },
   { Id: 'pq-guard-3', VaiTroId: 'ROLE_GUARD', MaChucNang: 'Frm_DispatchOrder', Xem: true, Them: false, Sua: false, Xoa: false, BaoCao: false, Gate_Id: 'GATE_01' },
   { Id: 'pq-guard-4', VaiTroId: 'ROLE_GUARD', MaChucNang: 'Frm_ScaleCapture', Xem: false, Them: false, Sua: false, Xoa: false, BaoCao: false, Gate_Id: 'GATE_01' },

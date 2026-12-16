@@ -116,19 +116,21 @@ export const VehicleModal: React.FC<VehicleModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title={
-        <div className="flex items-center gap-2">
-          <Truck className="w-5 h-5 text-amber-500" />
+        <>
+          <span className="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+            <Truck className="w-6 h-6" />
+          </span>
           <span>{initialData ? `Cập Nhật Phương Tiện: ${initialData.plateNumber}` : 'Đăng Ký Phương Tiện Mới'}</span>
-        </div>
+        </>
       }
       subtitle="Quản lý định danh phương tiện, tài xế và đơn vị vận chuyển"
-      maxWidth="lg"
+      maxWidth="2xl"
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-5">
         {/* Biển số xe & Đơn vị vận chuyển */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
           <div className="sm:col-span-2">
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               Biển Số Xe
             </label>
             <ComboboxInput
@@ -138,12 +140,12 @@ export const VehicleModal: React.FC<VehicleModalProps> = ({
               onChange={(v) => setPlateNumber(v.toUpperCase())}
               options={plateSuggestions}
               placeholder="VD: 29H-123.45"
-              inputClassName="w-full px-3 py-2 text-sm font-mono font-bold rounded-lg border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none uppercase"
+              inputClassName="w-full h-12 min-h-[48px] px-4 text-base font-mono font-bold rounded-xl border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none uppercase"
             />
           </div>
 
           <div className="sm:col-span-2">
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               Đơn Vị Vận Chuyển
             </label>
             <ComboboxInput
@@ -152,15 +154,15 @@ export const VehicleModal: React.FC<VehicleModalProps> = ({
               onChange={setTransportCompany}
               options={companySuggestions}
               placeholder="VD: LogiTrans Bắc Nam"
-              inputClassName="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none"
+              inputClassName="w-full h-12 min-h-[48px] px-4 text-base rounded-xl border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none"
             />
           </div>
         </div>
 
         {/* Driver Name & Phone */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               Họ Tên Lái Xe
             </label>
             <ComboboxInput
@@ -169,12 +171,12 @@ export const VehicleModal: React.FC<VehicleModalProps> = ({
               onChange={setDriverName}
               options={driverSuggestions}
               placeholder="VD: Nguyễn Văn Hùng"
-              inputClassName="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none"
+              inputClassName="w-full h-12 min-h-[48px] px-4 text-base rounded-xl border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               Số Điện Thoại Lái Xe
             </label>
             <input
@@ -182,14 +184,14 @@ export const VehicleModal: React.FC<VehicleModalProps> = ({
               value={driverPhone}
               onChange={(e) => setDriverPhone(e.target.value)}
               placeholder="0912.345.678"
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none"
+              className="w-full h-12 min-h-[48px] px-4 text-base rounded-xl border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none"
             />
           </div>
         </div>
 
         {/* Status */}
         <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">
+          <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
             Trạng Thái Phương Tiện
           </label>
           <SelectDropdown
@@ -200,19 +202,19 @@ export const VehicleModal: React.FC<VehicleModalProps> = ({
         </div>
 
         {/* Submit Actions */}
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200 dark:border-industrial-800">
+        <div className="-mx-5 sm:-mx-7 -mb-5 sm:-mb-7 px-5 py-4 sm:px-7 sm:py-5 bg-slate-50/70 dark:bg-industrial-950/50 border-t border-slate-200 dark:border-industrial-800 flex items-center justify-end gap-3">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-industrial-800 rounded-lg transition"
+            className="px-6 py-3 text-[15px] font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-industrial-800 rounded-xl transition"
           >
             Hủy
           </button>
           <button
             type="submit"
-            className="flex items-center gap-2 px-5 py-2 text-sm font-bold text-white bg-amber-600 hover:bg-amber-500 active:scale-95 rounded-lg shadow transition"
+            className="flex items-center gap-2 px-6 py-3 text-[15px] font-semibold text-white bg-amber-600 hover:bg-amber-500 active:scale-95 rounded-xl shadow transition"
           >
-            <Save className="w-4 h-4" />
+            <Save className="w-5 h-5" />
             <span>{initialData ? 'Cập Nhật' : 'Lưu Phương Tiện'}</span>
           </button>
         </div>

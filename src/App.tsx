@@ -14,7 +14,10 @@ import { MobileBottomNav } from './components/layout/MobileBottomNav';
 import { CommandTable } from './components/commands/CommandTable';
 import { CommandModal } from './components/commands/CommandModal';
 
-// Tab 2: Vehicles
+// Tab 2: Card Registration
+import { CardRegistrationView } from './components/cards/CardRegistrationView';
+
+// Tab 3: Vehicles
 import { VehicleTable } from './components/vehicles/VehicleTable';
 import { VehicleModal } from './components/vehicles/VehicleModal';
 
@@ -166,8 +169,9 @@ export function App() {
 
   useEffect(() => {
     const canViewReports = isSuperAdmin || hasPermission('Frm_Reports', 'baoCao') || hasPermission('Frm_Reports', 'xem') || hasPermission('Frm_WeighingTicket', 'baoCao');
-    const validTabs: ('COMMANDS' | 'VEHICLES' | 'DISPATCH' | 'REPORT')[] = [];
+    const validTabs: ('COMMANDS' | 'CARDS' | 'VEHICLES' | 'DISPATCH' | 'REPORT')[] = [];
     if (isSuperAdmin || hasPermission('Frm_Command', 'xem')) validTabs.push('COMMANDS');
+    if (isSuperAdmin || hasPermission('Frm_CardRegistration', 'xem') || hasPermission('Frm_CardVehicle', 'xem')) validTabs.push('CARDS');
     if (isSuperAdmin || hasPermission('Frm_CardVehicle', 'xem')) validTabs.push('VEHICLES');
     if (isSuperAdmin || hasPermission('Frm_DispatchOrder', 'xem')) validTabs.push('DISPATCH');
     if (canViewReports) validTabs.push('REPORT');
@@ -297,6 +301,26 @@ export function App() {
               ) : (
                 <div className="py-12 text-center text-slate-500 bg-white dark:bg-industrial-900 rounded-xl border border-slate-200 dark:border-industrial-800">
                   <p className="font-semibold">Bạn không có quyền truy cập phân hệ Quản lý lệnh.</p>
+                </div>
+              )
+            )}
+
+            {activeTab === 'CARDS' && (
+              (isSuperAdmin || hasPermission('Frm_CardRegistration', 'xem') || hasPermission('Frm_CardVehicle', 'xem')) ? (
+                <CardRegistrationView
+                  onShowToast={showToast}
+                  onEditVehicle={(veh) => {
+                    setEditingVehicle(veh);
+                    setVehicleModalOpen(true);
+                  }}
+                  onDispatchWithVehicle={(vehId) => {
+                    setActiveTab('DISPATCH');
+                    handleDispatchWithVehicle(vehId);
+                  }}
+                />
+              ) : (
+                <div className="py-12 text-center text-slate-500 bg-white dark:bg-industrial-900 rounded-xl border border-slate-200 dark:border-industrial-800">
+                  <p className="font-semibold">Bạn không có quyền truy cập phân hệ Đăng ký thẻ.</p>
                 </div>
               )
             )}

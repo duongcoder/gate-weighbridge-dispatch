@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { 
   Command, 
   VehicleCard, 
+  PhysicalCard,
   DispatchOrder, 
   OrderTrip, 
   GateStep, 
@@ -20,11 +21,13 @@ import {
 } from './mockData';
 import { commandApi } from '../services/commandApi';
 import { vehicleApi } from '../services/vehicleApi';
+import { cardApi, CreateCardPayload, UpdateCardPayload } from '../services/cardApi';
 import { orderApi } from '../services/orderApi';
 
 const STORAGE_KEYS = {
   COMMANDS: 'gw_commands_v1',
   VEHICLES: 'gw_vehicles_v1',
+  CARDS: 'gw_cards_v1',
   ORDERS: 'gw_orders_v1',
   TRIPS: 'gw_trips_v1',
   DARK_MODE: 'gw_dark_mode_v1',
@@ -144,10 +147,11 @@ export function getActiveDispatchSummary(orders: DispatchOrder[], trips: OrderTr
 class DispatchStoreManager {
   private commands: Command[] = loadStorage(STORAGE_KEYS.COMMANDS, INITIAL_COMMANDS);
   private vehicles: VehicleCard[] = loadStorage(STORAGE_KEYS.VEHICLES, INITIAL_VEHICLES);
+  private cards: PhysicalCard[] = loadStorage(STORAGE_KEYS.CARDS, []);
   private orders: DispatchOrder[] = loadStorage(STORAGE_KEYS.ORDERS, INITIAL_ORDERS);
   private trips: OrderTrip[] = loadStorage(STORAGE_KEYS.TRIPS, INITIAL_TRIPS);
   private darkMode: boolean = loadStorage(STORAGE_KEYS.DARK_MODE, true);
-  private activeTab: 'COMMANDS' | 'VEHICLES' | 'DISPATCH' | 'REPORT' = 'DISPATCH';
+  private activeTab: 'COMMANDS' | 'CARDS' | 'VEHICLES' | 'DISPATCH' | 'REPORT' = 'DISPATCH';
   private searchQuery: string = '';
   private isLoadedFromBackend: boolean = false;
   
@@ -194,6 +198,7 @@ class DispatchStoreManager {
     return {
       commands: this.commands,
       vehicles: this.vehicles,
+      cards: this.cards,
       orders: this.orders,
       trips: this.trips,
       darkMode: this.darkMode,
@@ -205,7 +210,7 @@ class DispatchStoreManager {
   }
 
   // UI state mutators
-  setActiveTab(tab: 'COMMANDS' | 'VEHICLES' | 'DISPATCH' | 'REPORT') {
+  setActiveTab(tab: 'COMMANDS' | 'CARDS' | 'VEHICLES' | 'DISPATCH' | 'REPORT') {
     this.activeTab = tab;
     this.notify();
   }
@@ -244,13 +249,17 @@ class DispatchStoreManager {
   // -------------------------------------------------------------
   async fetchInitialData(options: { preserveProgress?: boolean } = {}) {
     try {
-      const [remoteCmds, remoteVehs, remoteOrders] = await Promise.all([
+      const [remoteCmds, remoteVehs, remoteCards, remoteOrders] = await Promise.all([
         commandApi.getCommands().catch((err) => {
           console.warn('Lỗi tải commands từ API:', err);
           return null;
         }),
         vehicleApi.getVehicles().catch((err) => {
           console.warn('Lỗi tải vehicles từ API:', err);
+          return null;
+        }),
+        cardApi.getCards().catch((err) => {
+          console.warn('Lỗi tải cards từ API:', err);
           return null;
         }),
         orderApi.getOrders().catch((err) => {
@@ -267,6 +276,11 @@ class DispatchStoreManager {
       if (remoteVehs !== null) {
         this.vehicles = remoteVehs;
         saveStorage(STORAGE_KEYS.VEHICLES, this.vehicles);
+      }
+
+      if (remoteCards !== null) {
+        this.cards = remoteCards;
+        saveStorage(STORAGE_KEYS.CARDS, this.cards);
       }
 
       // Áp dụng khi fetch THÀNH CÔNG (kể cả danh sách RỖNG) để phản ánh ngay việc thêm/xóa
@@ -566,6 +580,7 @@ class DispatchStoreManager {
 
     try {
       await vehicleApi.updateVehicle(id, updates);
+      await this.fetchInitialData({ preserveProgress: true });
     } catch (error) {
       console.warn('Lỗi gọi API updateVehicle:', error);
     }
@@ -578,6 +593,7 @@ class DispatchStoreManager {
 
     try {
       await vehicleApi.deleteVehicle(id);
+      await this.fetchInitialData({ preserveProgress: true });
     } catch (error) {
       console.warn('Lỗi gọi API deleteVehicle:', error);
     }
@@ -590,6 +606,7 @@ class DispatchStoreManager {
 
     try {
       await vehicleApi.updateVehicleStatus(id, status);
+      await this.fetchInitialData({ preserveProgress: true });
     } catch (error) {
       console.warn('Lỗi gọi API updateVehicleStatus:', error);
     }
@@ -598,8 +615,43 @@ class DispatchStoreManager {
   findVehicleByCardOrPlate(identifier: string): VehicleCard | undefined {
     const clean = identifier.trim().toUpperCase();
     return this.vehicles.find(
-      (v) => v.cardNo.toUpperCase() === clean || v.plateNumber.toUpperCase() === clean
+      (v) =>
+        v.cardNo.toUpperCase() === clean ||
+        v.plateNumber.toUpperCase() === clean ||
+        (v.cardNumberFormatted || '').toUpperCase() === clean ||
+        (v.cardUid || '').toUpperCase() === clean
     );
+  }
+
+  // -------------------------------------------------------------
+  // PHYSICAL CARDS CRUD (dbo.Card)
+  // -------------------------------------------------------------
+  async createCard(payload: CreateCardPayload): Promise<PhysicalCard> {
+    const created = await cardApi.createCard(payload);
+    await this.fetchInitialData({ preserveProgress: true });
+    return created;
+  }
+
+  async updateCard(idCard: number, payload: UpdateCardPayload): Promise<PhysicalCard> {
+    const updated = await cardApi.updateCard(idCard, payload);
+    await this.fetchInitialData({ preserveProgress: true });
+    return updated;
+  }
+
+  async unassignCard(idCard: number): Promise<void> {
+    await cardApi.unassignCard(idCard);
+    await this.fetchInitialData({ preserveProgress: true });
+  }
+
+  async updateCardStatus(idCard: number, isActive: boolean): Promise<PhysicalCard> {
+    const updated = await cardApi.updateCardStatus(idCard, isActive);
+    await this.fetchInitialData({ preserveProgress: true });
+    return updated;
+  }
+
+  async deleteCard(idCard: number, keepVehicle = true): Promise<void> {
+    await cardApi.deleteCard(idCard, keepVehicle);
+    await this.fetchInitialData({ preserveProgress: true });
   }
 
   // -------------------------------------------------------------
@@ -1257,7 +1309,7 @@ export function useStore() {
 
   return {
     ...state,
-    setActiveTab: (tab: 'COMMANDS' | 'VEHICLES' | 'DISPATCH' | 'REPORT') => dispatchStore.setActiveTab(tab),
+    setActiveTab: (tab: 'COMMANDS' | 'CARDS' | 'VEHICLES' | 'DISPATCH' | 'REPORT') => dispatchStore.setActiveTab(tab),
     setSearchQuery: (q: string) => dispatchStore.setSearchQuery(q),
     toggleDarkMode: () => dispatchStore.toggleDarkMode(),
     resetAllData: () => dispatchStore.resetAllData(),
@@ -1274,6 +1326,12 @@ export function useStore() {
     deleteVehicle: (id: string) => dispatchStore.deleteVehicle(id),
     updateVehicleStatus: (id: string, status: VehicleStatus) => dispatchStore.updateVehicleStatus(id, status),
     findVehicleByCardOrPlate: (q: string) => dispatchStore.findVehicleByCardOrPlate(q),
+    // Physical Cards
+    createCard: (payload: CreateCardPayload) => dispatchStore.createCard(payload),
+    updateCard: (idCard: number, payload: UpdateCardPayload) => dispatchStore.updateCard(idCard, payload),
+    unassignCard: (idCard: number) => dispatchStore.unassignCard(idCard),
+    updateCardStatus: (idCard: number, isActive: boolean) => dispatchStore.updateCardStatus(idCard, isActive),
+    deleteCard: (idCard: number, keepVehicle?: boolean) => dispatchStore.deleteCard(idCard, keepVehicle),
     // Dispatch & Trips
     createDispatchOrder: (cIds: string[], vIds: string[], notes?: string) => dispatchStore.createDispatchOrder(cIds, vIds, notes),
     advanceTripStep: (tId: string, step?: GateStep, weights?: { firstWeight?: number; secondWeight?: number; netWeight?: number; operator?: string; notes?: string }) => dispatchStore.advanceTripStep(tId, step, weights),

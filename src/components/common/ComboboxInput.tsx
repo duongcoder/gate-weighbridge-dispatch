@@ -114,7 +114,7 @@ export const ComboboxInput: React.FC<ComboboxInputProps> = ({
       </button>
 
       {open && filtered.length > 0 && (
-        <ul className="absolute z-50 mt-1 w-full max-h-48 overflow-y-auto rounded-lg border border-slate-200 dark:border-industrial-700 bg-white dark:bg-industrial-900 shadow-lg text-sm animate-in fade-in duration-100">
+        <ul className="absolute z-50 mt-1 w-full max-h-60 overflow-y-auto rounded-xl border border-slate-200 dark:border-industrial-700 bg-white dark:bg-industrial-900 shadow-lg text-[15px] animate-in fade-in duration-100">
           {filtered.map((opt, idx) => (
             <li
               key={opt}
@@ -122,7 +122,7 @@ export const ComboboxInput: React.FC<ComboboxInputProps> = ({
               onClick={() => selectOption(opt)}
               onMouseEnter={() => setHighlightIndex(idx)}
               title={opt}
-              className={`px-3 py-2 cursor-pointer text-left truncate transition-colors ${
+              className={`px-4 py-3 cursor-pointer text-left truncate transition-colors ${
                 idx === highlightIndex
                   ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200'
                   : 'text-industrial-900 dark:text-white hover:bg-amber-50 dark:hover:bg-amber-950/40'

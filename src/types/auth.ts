@@ -9,6 +9,7 @@
 
 export type MaChucNang = 
   | 'Frm_Command'          // Quản lý Lệnh
+  | 'Frm_CardRegistration' // Đăng ký thẻ
   | 'Frm_CardVehicle'      // Phương Tiện
   | 'Frm_DispatchOrder'    // Điều phối Ghép Lệnh
   | 'Frm_ScaleCapture'     // Ghi nhận bàn cân

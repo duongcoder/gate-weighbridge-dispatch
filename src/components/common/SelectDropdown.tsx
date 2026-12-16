@@ -54,13 +54,13 @@ export const SelectDropdown: React.FC<SelectDropdownProps> = ({
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className={`relative w-full h-10 pl-3 pr-9 text-left text-sm rounded-lg border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none transition-colors ${triggerClassName}`}
+        className={`relative w-full h-12 min-h-[48px] pl-4 pr-10 text-left text-base rounded-xl border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none transition-colors ${triggerClassName}`}
       >
         <span className={`block truncate ${selected ? '' : 'text-slate-400'}`}>
           {selected ? selected.label : placeholder}
         </span>
         <ChevronDown
-          className={`absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none transition-transform ${
+          className={`absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 pointer-events-none transition-transform ${
             open ? 'rotate-180' : ''
           }`}
         />
@@ -69,7 +69,7 @@ export const SelectDropdown: React.FC<SelectDropdownProps> = ({
       {open && (
         <ul
           role="listbox"
-          className="absolute z-50 mt-1 w-full max-h-48 overflow-y-auto rounded-lg border border-slate-200 dark:border-industrial-700 bg-white dark:bg-industrial-900 shadow-lg text-sm animate-in fade-in duration-100"
+          className="absolute z-50 mt-1 w-full max-h-60 overflow-y-auto rounded-xl border border-slate-200 dark:border-industrial-700 bg-white dark:bg-industrial-900 shadow-lg text-[15px] animate-in fade-in duration-100"
         >
           {options.map((opt) => (
             <li
@@ -78,7 +78,7 @@ export const SelectDropdown: React.FC<SelectDropdownProps> = ({
               aria-selected={opt.value === value}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => handleSelect(opt.value)}
-              className={`px-3 py-2 cursor-pointer text-left transition-colors ${
+              className={`px-4 py-3 cursor-pointer text-left transition-colors ${
                 opt.value === value
                   ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 font-semibold'
                   : 'text-industrial-900 dark:text-white hover:bg-amber-50 dark:hover:bg-amber-950/40'

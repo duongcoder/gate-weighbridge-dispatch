@@ -146,7 +146,7 @@ export const Topbar: React.FC<TopbarProps> = ({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Tìm biển số xe, lái xe, số lệnh..."
+                placeholder="Tìm biển số xe, số thẻ, lái xe, số lệnh..."
                 className="w-full pl-9 pr-8 py-1.5 text-xs sm:text-sm rounded-lg bg-slate-50 dark:bg-industrial-950 border border-slate-200 dark:border-industrial-800 text-industrial-900 dark:text-industrial-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500/50"
               />
               {searchQuery && (
@@ -329,7 +329,7 @@ export const Topbar: React.FC<TopbarProps> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Tìm biển số xe, lái xe, số lệnh..."
+              placeholder="Tìm biển số xe, số thẻ, lái xe, số lệnh..."
               className="w-full pl-9 pr-8 py-1.5 text-xs rounded-lg bg-slate-50 dark:bg-industrial-950 border border-slate-200 dark:border-industrial-800 text-industrial-900 dark:text-industrial-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500/50"
             />
             {searchQuery && (

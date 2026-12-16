@@ -21,9 +21,13 @@ export type VehicleStatus = 'Rảnh (Idle)' | 'Đang trong trạm (In-Station)' 
 
 export interface VehicleCard {
   id: string;
-  cardNo: string; // e.g. "XE-29H12345"
+  idCard?: number;
+  cardNo: string; // e.g. "XE-29H12345" or RFID UID
+  hasPhysicalCard?: boolean;
+  cardNumberFormatted?: string; // e.g. "001"
+  cardUid?: string;
   plateNumber: string; // e.g. "29H-123.45"
-  trailerPlate?: string; // e.g. "29R-012.34"
+  trailerPlate?: string; // legacy compatibility only (not displayed in UI)
   driverName: string;
   driverPhone: string;
   transportCompany: string;
@@ -31,6 +35,23 @@ export interface VehicleCard {
   status: VehicleStatus;
   activeTripId?: string;
   lastActiveAt?: string;
+}
+
+export type PhysicalCardStatus = 'ASSIGNED' | 'AVAILABLE' | 'LOCKED';
+
+export interface PhysicalCard {
+  id: number;
+  idCard: number;              // dbo.Card.IdCard (ID Thẻ)
+  gateId: number;
+  cardNumber: string;          // dbo.Card.Number (Số Thẻ in trên thẻ, VD: "001")
+  cardNumberFormatted: string; // Alias hiển thị thống nhất ("001")
+  cardUid: string;             // Giá trị gốc cột dbo.Card.Number
+  plateNumber: string;         // dbo.Card.BSX
+  driverName: string;          // dbo.Card.NameUser
+  transportUnit: string;       // dbo.Card.SortCar
+  isActive: boolean;
+  isInStation: boolean;
+  status: PhysicalCardStatus;
 }
 
 export type GateStep = 

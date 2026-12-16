@@ -109,12 +109,14 @@ export const QuickCheckinModal: React.FC<QuickCheckinModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title={
-        <div className="flex items-center gap-2">
-          <Zap className="w-5 h-5 text-amber-500 fill-amber-500" />
+        <>
+          <span className="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+            <Zap className="w-6 h-6 fill-current" />
+          </span>
           <span>Khai Báo Nhanh</span>
-        </div>
+        </>
       }
-      maxWidth="md"
+      maxWidth="2xl"
     >
       {isSuccess ? (
         <div className="py-6 text-center space-y-4">
@@ -156,10 +158,10 @@ export const QuickCheckinModal: React.FC<QuickCheckinModalProps> = ({
         </div>
       ) : (
         <div className="max-h-[85vh] sm:max-h-[80vh] overflow-y-auto pr-1">
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-5">
           {/* Plate or Card No */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               Biển Số Xe Vào Trạm
             </label>
             <div className="relative">
@@ -170,10 +172,10 @@ export const QuickCheckinModal: React.FC<QuickCheckinModalProps> = ({
                 value={inputPlateOrCard}
                 onChange={(e) => handleInputChange(e.target.value)}
                 placeholder="VD: 29H-123.45"
-                className="w-full pl-3 pr-24 py-2.5 text-base font-mono font-bold rounded-lg border-2 border-amber-500 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white uppercase focus:ring-4 focus:ring-amber-500/20 focus:outline-none"
+                className="w-full h-12 min-h-[48px] pl-4 pr-36 text-base font-mono font-bold rounded-xl border-2 border-amber-500 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white uppercase focus:ring-4 focus:ring-amber-500/20 focus:outline-none"
               />
               {isExistingVehicle && (
-                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950 px-2 py-0.5 rounded border border-emerald-300 dark:border-emerald-800">
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950 px-2.5 py-1 rounded-lg border border-emerald-300 dark:border-emerald-800">
                   ✓ Đã có trong hệ thống
                 </span>
               )}
@@ -182,14 +184,14 @@ export const QuickCheckinModal: React.FC<QuickCheckinModalProps> = ({
 
           {/* Target Command Selection */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">
-              CHỌN LỆNH
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              Chọn Lệnh
             </label>
             <select
               value={selectedCommandId}
               onChange={(e) => setSelectedCommandId(e.target.value)}
               required
-              className="w-full px-3 py-2 text-xs sm:text-sm rounded-lg border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white font-medium focus:ring-2 focus:ring-amber-500 focus:outline-none"
+              className="w-full h-12 min-h-[48px] px-4 text-base rounded-xl border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white font-medium focus:ring-2 focus:ring-amber-500 focus:outline-none"
             >
               {commands.map((cmd) => (
                 <option key={cmd.id} value={cmd.id}>
@@ -200,64 +202,64 @@ export const QuickCheckinModal: React.FC<QuickCheckinModalProps> = ({
           </div>
 
           {/* Inline fields if registering a new vehicle */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-slate-200 dark:border-industrial-800">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-200 dark:border-industrial-800">
             <div>
-              <label className="block text-xs text-slate-500 mb-1">Họ tên lái xe</label>
+              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Họ tên lái xe</label>
               <input
                 type="text"
                 value={driverName}
                 onChange={(e) => setDriverName(e.target.value)}
                 placeholder="VD: Nguyễn Văn Nam"
-                className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white"
+                className="w-full h-12 min-h-[48px] px-4 text-base rounded-xl border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-xs text-slate-500 mb-1">Số điện thoại</label>
+              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Số điện thoại</label>
               <input
                 type="tel"
                 value={driverPhone}
                 onChange={(e) => setDriverPhone(e.target.value)}
                 placeholder="0912.xxx.xxx"
-                className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white"
+                className="w-full h-12 min-h-[48px] px-4 text-base rounded-xl border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-xs text-slate-500 mb-1">Đơn vị vận tải</label>
+              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Đơn vị vận tải</label>
               <input
                 type="text"
                 value={transportCompany}
                 onChange={(e) => setTransportCompany(e.target.value)}
                 placeholder="VD: LogiTrans"
-                className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white"
+                className="w-full h-12 min-h-[48px] px-4 text-base rounded-xl border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-xs text-slate-500 mb-1">Khối lượng bì mặc định (kg)</label>
+              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Khối lượng bì mặc định (kg)</label>
               <input
                 type="number"
                 step="any"
                 min="0"
                 value={tareWeight}
                 onChange={(e) => setTareWeight(parseFloat(e.target.value) || 0)}
-                className="w-full px-3 py-2 text-xs font-mono font-bold rounded-lg border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white"
+                className="w-full h-12 min-h-[48px] px-4 text-base font-mono font-bold rounded-xl border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-950 text-industrial-900 dark:text-white focus:ring-2 focus:ring-amber-500 focus:outline-none"
               />
             </div>
           </div>
 
           {/* Submit */}
-          <div className="sticky bottom-0 bg-white dark:bg-industrial-900 pt-3 pb-1 border-t border-slate-200 dark:border-industrial-800 flex items-center justify-end gap-3 z-10">
+          <div className="sticky bottom-0 bg-white dark:bg-industrial-900 pt-4 pb-1 border-t border-slate-200 dark:border-industrial-800 flex items-center justify-end gap-3 z-10">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-industrial-800 rounded-lg"
+              className="px-6 py-3 text-[15px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-industrial-800 rounded-xl transition"
             >
               Hủy
             </button>
             <button
               type="submit"
-              className="flex items-center gap-2 px-5 py-2.5 text-xs font-bold text-white bg-amber-600 hover:bg-amber-500 active:scale-95 rounded-lg shadow transition"
+              className="flex items-center gap-2 px-6 py-3 text-[15px] font-semibold text-white bg-amber-600 hover:bg-amber-500 active:scale-95 rounded-xl shadow transition"
             >
-              <Zap className="w-4 h-4 fill-white" />
+              <Zap className="w-5 h-5 fill-white" />
               <span>Xác Nhận</span>
             </button>
           </div>

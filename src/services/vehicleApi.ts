@@ -6,6 +6,9 @@ export interface BackendVehicleItem {
   idCard: number;
   gate_Id: number;
   cardNo: string;
+  hasPhysicalCard?: boolean;
+  cardNumberFormatted?: string | null;
+  cardUid?: string | null;
   plateNumber: string;
   trailerPlate?: string;
   driverName: string;
@@ -30,10 +33,36 @@ export interface CreateVehiclePayload {
   gate_Id?: number;
 }
 
+function normalizePhysicalCardNo(raw: string): string {
+  const trimmed = raw.trim();
+  if (trimmed.toUpperCase().startsWith('CARD-')) {
+    const rest = trimmed.slice(5).trim();
+    const parsed = Number.parseInt(rest, 10);
+    if (!Number.isNaN(parsed) && parsed > 0) {
+      return String(parsed).padStart(3, '0');
+    }
+    return rest;
+  }
+  return trimmed;
+}
+
 export function mapBackendVehicleToFrontend(item: BackendVehicleItem): VehicleCard {
+  const trimmedCardNo = (item.cardNo || '').trim();
+  const hasPhysicalCard =
+    item.hasPhysicalCard !== undefined
+      ? item.hasPhysicalCard
+      : Boolean(trimmedCardNo) && !trimmedCardNo.toUpperCase().startsWith('XE-');
+  const cardNumberFormatted =
+    item.cardNumberFormatted ||
+    (hasPhysicalCard && trimmedCardNo ? normalizePhysicalCardNo(trimmedCardNo) : undefined);
+
   return {
     id: item.idCard ? item.idCard.toString() : item.id,
-    cardNo: item.cardNo || `XE-${item.plateNumber.replace(/[^A-Z0-9]/gi, '')}`,
+    idCard: item.idCard,
+    cardNo: trimmedCardNo || `XE-${item.plateNumber.replace(/[^A-Z0-9]/gi, '')}`,
+    hasPhysicalCard,
+    cardNumberFormatted,
+    cardUid: item.cardUid || (hasPhysicalCard ? trimmedCardNo : undefined),
     plateNumber: item.plateNumber,
     trailerPlate: item.trailerPlate || undefined,
     driverName: item.driverName || 'Tài xế vãng lai',

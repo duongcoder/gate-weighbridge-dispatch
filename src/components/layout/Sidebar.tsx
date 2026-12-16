@@ -3,6 +3,7 @@ import { useStore, getActiveDispatchSummary } from '../../store/dispatchStore';
 import { useAuthStore } from '../../store/authStore';
 import {
   FileText,
+  CreditCard,
   Truck,
   Share2,
   BarChart3,
@@ -34,7 +35,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenPermissionMatrix,
   onOpenLogin,
 }) => {
-  const { activeTab, setActiveTab, commands, vehicles, orders, trips } = useStore();
+  const { activeTab, setActiveTab, commands, cards, vehicles, orders, trips } = useStore();
   const { currentUser, currentRole, liveUserSession, hasPermission, isAuthenticated } =
     useAuthStore();
 
@@ -56,6 +57,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
     currentUser.TenDangNhap?.toLowerCase() === 'admin';
 
   const canViewCommands = isAdmin || hasPermission('Frm_Command', 'xem');
+  const canViewCards =
+    isAdmin ||
+    hasPermission('Frm_CardRegistration', 'xem') ||
+    hasPermission('Frm_CardVehicle', 'xem');
   const canViewVehicles = isAdmin || hasPermission('Frm_CardVehicle', 'xem');
   const canViewDispatch = isAdmin || hasPermission('Frm_DispatchOrder', 'xem');
   const canViewReports =
@@ -64,7 +69,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     hasPermission('Frm_Reports', 'xem') ||
     hasPermission('Frm_WeighingTicket', 'baoCao');
 
-  const handleSelectTab = (tab: 'COMMANDS' | 'VEHICLES' | 'DISPATCH' | 'REPORT') => {
+  const handleSelectTab = (tab: 'COMMANDS' | 'CARDS' | 'VEHICLES' | 'DISPATCH' | 'REPORT') => {
     setActiveTab(tab);
     onCloseMobile();
   };
@@ -151,6 +156,31 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   ) : (
                     <span className="ml-1 text-[11px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-industrial-800 text-slate-600 dark:text-slate-300 font-mono font-bold shrink-0">
                       {commands.length}
+                    </span>
+                  )}
+                </button>
+              )}
+
+              {canViewCards && (
+                <button
+                  type="button"
+                  onClick={() => handleSelectTab('CARDS')}
+                  className={navItemClass(activeTab === 'CARDS', isCollapsedMode)}
+                  title={`Đăng ký thẻ (${cards.length})`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <CreditCard className={iconClass} strokeWidth={2} />
+                    {!isCollapsedMode && <span className="truncate">Đăng ký thẻ</span>}
+                  </div>
+                  {isCollapsedMode ? (
+                    cards.length > 0 && (
+                      <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-slate-200 dark:bg-industrial-800 text-[9px] font-mono font-bold text-slate-700 dark:text-slate-200 flex items-center justify-center">
+                        {cards.length > 99 ? '99+' : cards.length}
+                      </span>
+                    )
+                  ) : (
+                    <span className="ml-1 text-[11px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-industrial-800 text-slate-600 dark:text-slate-300 font-mono font-bold shrink-0">
+                      {cards.length}
                     </span>
                   )}
                 </button>
