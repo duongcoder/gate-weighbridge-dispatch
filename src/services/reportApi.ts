@@ -454,6 +454,40 @@ export const reportApi = {
     }
   },
 
+  /**
+   * Tải toàn bộ danh sách phiếu cân trong khoảng thời gian đã chọn (không bị giới hạn 20 dòng)
+   * dùng cho các báo cáo tổng hợp theo Hàng hóa / Đối tác / Lệnh.
+   */
+  async getAllWeighingReport(filters: ReportFilter = {}): Promise<ReportSummary> {
+    const batchSize = 10000;
+    const first = await this.getWeighingReport({
+      ...filters,
+      pageIndex: 1,
+      pageSize: batchSize,
+    });
+
+    if (first.items.length >= first.totalCount) {
+      return first;
+    }
+
+    const collected = [...first.items];
+    const totalPages = Math.ceil(first.totalCount / batchSize);
+    for (let page = 2; page <= totalPages; page += 1) {
+      const nextPage = await this.getWeighingReport({
+        ...filters,
+        pageIndex: page,
+        pageSize: batchSize,
+      });
+      collected.push(...nextPage.items);
+      if (nextPage.items.length < batchSize) break;
+    }
+
+    return {
+      ...first,
+      items: collected,
+    };
+  },
+
   async getWeighingImages(soHd: string): Promise<WeighingImageResponse> {
     const response = await api.get<WeighingImageResponse>(
       `/reports/weighing/${encodeURIComponent(soHd)}/images`,

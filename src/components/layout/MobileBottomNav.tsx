@@ -1,5 +1,5 @@
 import React from 'react';
-import { useStore } from '../../store/dispatchStore';
+import { useStore, isReportTab } from '../../store/dispatchStore';
 import { useAuthStore } from '../../store/authStore';
 import { FileText, CreditCard, Truck, Share2, Zap, BarChart3 } from 'lucide-react';
 
@@ -116,9 +116,9 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
         {canViewReports && (
           <button
             type="button"
-            onClick={() => setActiveTab('REPORT')}
+            onClick={() => setActiveTab('reports')}
             className={`flex flex-col items-center justify-center py-2 px-2 text-[11px] font-medium transition ${
-              activeTab === 'REPORT'
+              isReportTab(activeTab)
                 ? 'text-amber-500 font-bold'
                 : 'text-slate-500 dark:text-slate-400'
             }`}

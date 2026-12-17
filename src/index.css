@@ -96,4 +96,27 @@
     box-shadow: none !important;
     text-shadow: none !important;
   }
+
+  /* Khi không mở modal In Phiếu Cân (#printable-ticket-area), cho phép in Báo cáo */
+  body:not(:has(#printable-ticket-area)) .printable-report-area,
+  body:not(:has(#printable-ticket-area)) .printable-report-area * {
+    visibility: visible;
+  }
+
+  body:not(:has(#printable-ticket-area)) .printable-report-area {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    padding: 8mm;
+    background: white !important;
+    color: black !important;
+  }
+
+  body:not(:has(#printable-ticket-area)) .printable-report-area table,
+  body:not(:has(#printable-ticket-area)) .printable-report-area th,
+  body:not(:has(#printable-ticket-area)) .printable-report-area td {
+    border-color: #cbd5e1 !important;
+    color: #000 !important;
+  }
 }

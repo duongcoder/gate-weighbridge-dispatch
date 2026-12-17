@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import confetti from 'canvas-confetti';
-import { useStore, dispatchStore } from './store/dispatchStore';
+import { useStore, dispatchStore, AppTab, isReportTab } from './store/dispatchStore';
 import { useAuthStore } from './store/authStore';
 import { usePolling, DEFAULT_POLL_INTERVAL_MS } from './hooks/usePolling';
 import { Command, VehicleCard, OrderTrip } from './types';
@@ -24,6 +24,10 @@ import { VehicleModal } from './components/vehicles/VehicleModal';
 // Tab 3: Dispatch & Weighing Mapping
 import { DispatchKanban } from './components/dispatch/DispatchKanban';
 import { ReportsView } from './components/reports/ReportsView';
+import { GoodsReportView } from './components/reports/GoodsReportView';
+import { PartnerReportView } from './components/reports/PartnerReportView';
+import { CommandReportView } from './components/reports/CommandReportView';
+import { ReportSubNav } from './components/reports/ReportSubNav';
 import { DispatchWizard } from './components/dispatch/DispatchWizard';
 import { WeighingModal } from './components/dispatch/WeighingModal';
 import { WeighingTicketModal } from './components/dispatch/WeighingTicketModal';
@@ -169,12 +173,14 @@ export function App() {
 
   useEffect(() => {
     const canViewReports = isSuperAdmin || hasPermission('Frm_Reports', 'baoCao') || hasPermission('Frm_Reports', 'xem') || hasPermission('Frm_WeighingTicket', 'baoCao');
-    const validTabs: ('COMMANDS' | 'CARDS' | 'VEHICLES' | 'DISPATCH' | 'REPORT')[] = [];
+    const validTabs: AppTab[] = [];
     if (isSuperAdmin || hasPermission('Frm_Command', 'xem')) validTabs.push('COMMANDS');
     if (isSuperAdmin || hasPermission('Frm_CardRegistration', 'xem') || hasPermission('Frm_CardVehicle', 'xem')) validTabs.push('CARDS');
     if (isSuperAdmin || hasPermission('Frm_CardVehicle', 'xem')) validTabs.push('VEHICLES');
     if (isSuperAdmin || hasPermission('Frm_DispatchOrder', 'xem')) validTabs.push('DISPATCH');
-    if (canViewReports) validTabs.push('REPORT');
+    if (canViewReports) {
+      validTabs.push('reports', 'reports-goods', 'reports-partners', 'reports-commands');
+    }
 
     if (validTabs.length > 0 && !validTabs.includes(activeTab)) {
       setActiveTab(validTabs[0]);
@@ -364,9 +370,15 @@ export function App() {
               )
             )}
 
-            {activeTab === 'REPORT' && (
+            {isReportTab(activeTab) && (
               (isSuperAdmin || hasPermission('Frm_Reports', 'baoCao') || hasPermission('Frm_Reports', 'xem') || hasPermission('Frm_WeighingTicket', 'baoCao')) ? (
-                <ReportsView />
+                <div className="printable-report-area">
+                  <ReportSubNav />
+                  {activeTab === 'reports' && <ReportsView />}
+                  {activeTab === 'reports-goods' && <GoodsReportView />}
+                  {activeTab === 'reports-partners' && <PartnerReportView />}
+                  {activeTab === 'reports-commands' && <CommandReportView />}
+                </div>
               ) : (
                 <div className="py-12 text-center text-slate-500 bg-white dark:bg-industrial-900 rounded-xl border border-slate-200 dark:border-industrial-800">
                   <p className="font-semibold">Bạn không có quyền truy cập phân hệ Báo cáo.</p>

@@ -144,6 +144,20 @@ export function getActiveDispatchSummary(orders: DispatchOrder[], trips: OrderTr
   };
 }
 
+export type AppTab =
+  | 'COMMANDS'
+  | 'CARDS'
+  | 'VEHICLES'
+  | 'DISPATCH'
+  | 'reports'
+  | 'reports-goods'
+  | 'reports-partners'
+  | 'reports-commands';
+
+export function isReportTab(tab: AppTab): boolean {
+  return tab === 'reports' || tab.startsWith('reports-');
+}
+
 class DispatchStoreManager {
   private commands: Command[] = loadStorage(STORAGE_KEYS.COMMANDS, INITIAL_COMMANDS);
   private vehicles: VehicleCard[] = loadStorage(STORAGE_KEYS.VEHICLES, INITIAL_VEHICLES);
@@ -151,7 +165,7 @@ class DispatchStoreManager {
   private orders: DispatchOrder[] = loadStorage(STORAGE_KEYS.ORDERS, INITIAL_ORDERS);
   private trips: OrderTrip[] = loadStorage(STORAGE_KEYS.TRIPS, INITIAL_TRIPS);
   private darkMode: boolean = loadStorage(STORAGE_KEYS.DARK_MODE, true);
-  private activeTab: 'COMMANDS' | 'CARDS' | 'VEHICLES' | 'DISPATCH' | 'REPORT' = 'DISPATCH';
+  private activeTab: AppTab = 'DISPATCH';
   private searchQuery: string = '';
   private isLoadedFromBackend: boolean = false;
   
@@ -210,7 +224,7 @@ class DispatchStoreManager {
   }
 
   // UI state mutators
-  setActiveTab(tab: 'COMMANDS' | 'CARDS' | 'VEHICLES' | 'DISPATCH' | 'REPORT') {
+  setActiveTab(tab: AppTab) {
     this.activeTab = tab;
     this.notify();
   }
@@ -1309,7 +1323,7 @@ export function useStore() {
 
   return {
     ...state,
-    setActiveTab: (tab: 'COMMANDS' | 'CARDS' | 'VEHICLES' | 'DISPATCH' | 'REPORT') => dispatchStore.setActiveTab(tab),
+    setActiveTab: (tab: AppTab) => dispatchStore.setActiveTab(tab),
     setSearchQuery: (q: string) => dispatchStore.setSearchQuery(q),
     toggleDarkMode: () => dispatchStore.toggleDarkMode(),
     resetAllData: () => dispatchStore.resetAllData(),
