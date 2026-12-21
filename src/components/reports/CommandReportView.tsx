@@ -50,7 +50,7 @@ export const CommandReportView: React.FC = () => {
   const [search, setSearch] = useState<string>('');
   const [selectedRow, setSelectedRow] = useState<CommandReportRow | null>(null);
 
-  const { items: rawItems, loading, refresh } = usePeriodWeighings(tuNgay, denNgay);
+  const { items: rawItems, loading } = usePeriodWeighings(tuNgay, denNgay);
 
   const commandRows = useMemo<CommandReportRow[]>(() => {
     // 1. Ánh xạ SoPhieu (weighTicketNo) & Biển số xe gắn với từng Command thông qua orders / trips
@@ -363,8 +363,6 @@ export const CommandReportView: React.FC = () => {
         searchPlaceholder="Tìm theo mã lệnh (CMD-...), bên mua, bên bán, hàng hóa..."
         exportOptions={exportOptions}
         exportLoading={exporting}
-        onRefresh={refresh}
-        loading={loading}
         extraFilters={
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-xs font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1 mr-1">

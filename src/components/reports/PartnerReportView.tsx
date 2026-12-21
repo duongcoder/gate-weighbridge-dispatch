@@ -52,7 +52,7 @@ export const PartnerReportView: React.FC = () => {
   const [search, setSearch] = useState<string>('');
   const [selectedRow, setSelectedRow] = useState<PartnerAggregateRow | null>(null);
 
-  const { items: rawItems, loading, refresh } = usePeriodWeighings(tuNgay, denNgay);
+  const { items: rawItems, loading } = usePeriodWeighings(tuNgay, denNgay);
 
   const partnerRows = useMemo<PartnerAggregateRow[]>(() => {
     const map = new Map<
@@ -336,8 +336,6 @@ export const PartnerReportView: React.FC = () => {
         searchPlaceholder="Tìm tên đối tác / khách hàng / nhà cung cấp..."
         exportOptions={exportOptions}
         exportLoading={exporting}
-        onRefresh={refresh}
-        loading={loading}
         extraFilters={
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-xs font-bold text-slate-500 dark:text-slate-400 mr-1">

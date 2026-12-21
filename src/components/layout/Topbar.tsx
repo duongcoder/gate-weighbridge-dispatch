@@ -8,7 +8,6 @@ import {
   Moon,
   Clock,
   Zap,
-  RotateCcw,
   ChevronDown,
   LogIn,
   LogOut,
@@ -38,7 +37,6 @@ export const Topbar: React.FC<TopbarProps> = ({
     setSearchQuery,
     darkMode,
     toggleDarkMode,
-    resetAllData,
   } = useStore();
 
   const {
@@ -299,24 +297,6 @@ export const Topbar: React.FC<TopbarProps> = ({
               ) : (
                 <Moon className="w-4 h-4 text-slate-600" />
               )}
-            </button>
-
-            {/* Reset / Refresh Data */}
-            <button
-              type="button"
-              onClick={() => {
-                if (
-                  window.confirm(
-                    'Khôi phục toàn bộ dữ liệu mẫu ban đầu? Các thay đổi thử nghiệm sẽ được làm mới.'
-                  )
-                ) {
-                  resetAllData();
-                }
-              }}
-              className="p-2 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-industrial-800 transition hidden sm:block"
-              title="Làm mới / Khôi phục dữ liệu"
-            >
-              <RotateCcw className="w-4 h-4" />
             </button>
           </div>
         </div>

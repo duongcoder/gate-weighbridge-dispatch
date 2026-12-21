@@ -48,7 +48,7 @@ export const GoodsReportView: React.FC = () => {
   const [search, setSearch] = useState<string>('');
   const [selectedRow, setSelectedRow] = useState<GoodsAggregateRow | null>(null);
 
-  const { items: rawItems, loading, refresh } = usePeriodWeighings(tuNgay, denNgay);
+  const { items: rawItems, loading } = usePeriodWeighings(tuNgay, denNgay);
 
   const goodsRows = useMemo<GoodsAggregateRow[]>(() => {
     const map = new Map<
@@ -254,8 +254,6 @@ export const GoodsReportView: React.FC = () => {
         searchPlaceholder="Tìm theo tên hàng hóa / vật tư..."
         exportOptions={exportOptions}
         exportLoading={exporting}
-        onRefresh={refresh}
-        loading={loading}
       />
 
       {/* 4 KPI Cards */}

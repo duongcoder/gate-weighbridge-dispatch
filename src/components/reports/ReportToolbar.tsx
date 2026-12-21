@@ -1,5 +1,5 @@
 import React from 'react';
-import { Calendar, RefreshCw, Search, X } from 'lucide-react';
+import { Calendar, Search, X } from 'lucide-react';
 import { DateInputVN } from '../common/DateInputVN';
 import { getDefaultReportDates } from './reportUtils';
 import { ExcelExportDropdown, ExcelExportOption } from './ExcelExportDropdown';
@@ -16,8 +16,6 @@ interface ReportToolbarProps {
   searchPlaceholder: string;
   exportOptions: ExcelExportOption[];
   exportLoading?: boolean;
-  onRefresh?: () => void;
-  loading?: boolean;
   extraFilters?: React.ReactNode;
 }
 
@@ -33,8 +31,6 @@ export const ReportToolbar: React.FC<ReportToolbarProps> = ({
   searchPlaceholder,
   exportOptions,
   exportLoading = false,
-  onRefresh,
-  loading = false,
   extraFilters,
 }) => {
   const { todayStr, firstDayOfMonth, sevenDaysAgoStr } = getDefaultReportDates();
@@ -64,18 +60,6 @@ export const ReportToolbar: React.FC<ReportToolbarProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 self-end lg:self-auto">
-          {onRefresh && (
-            <button
-              type="button"
-              onClick={onRefresh}
-              disabled={loading}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-industrial-800 hover:bg-slate-200 dark:hover:bg-industrial-700 border border-slate-200 dark:border-industrial-700 rounded-lg transition disabled:opacity-50"
-              title="Làm mới dữ liệu"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-amber-500' : ''}`} />
-              <span>Làm mới</span>
-            </button>
-          )}
           <ExcelExportDropdown options={exportOptions} loading={exportLoading} />
         </div>
       </div>
