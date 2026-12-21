@@ -1,16 +1,32 @@
 import React, { useMemo, useState } from 'react';
-import { Award, Building2, Scale, Truck, Users } from 'lucide-react';
+import {
+  Award,
+  Building2,
+  Scale,
+  Truck,
+  Users,
+  FileSpreadsheet,
+  Layers,
+  FolderTree,
+} from 'lucide-react';
 import { WeighingReportItem } from '../../services/reportApi';
 import { formatWeightKg } from '../../utils/formatters';
 import {
-  exportRowsToExcel,
+  ExcelSheetSpec,
+  STANDARD_TICKET_HEADERS,
+  STANDARD_TICKET_NUMERIC_COLS,
+  STANDARD_TICKET_SUM_COLS,
+  exportWorkbookToExcel,
+  formatDateTimeVN,
   getDefaultReportDates,
   isInboundOp,
   isOutboundOp,
+  mapTicketToStandardRow,
   normalizeTextKey,
 } from './reportUtils';
 import { usePeriodWeighings } from './usePeriodWeighings';
 import { ReportToolbar } from './ReportToolbar';
+import { ExcelExportOption } from './ExcelExportDropdown';
 import { ReportDrilldownTicketsModal } from './ReportDrilldownTicketsModal';
 
 type PartnerRoleFilter = 'ALL' | 'BUYER' | 'SELLER';
@@ -173,53 +189,131 @@ export const PartnerReportView: React.FC = () => {
     return 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800';
   };
 
-  const handleExportExcel = async () => {
+  const [exporting, setExporting] = useState<boolean>(false);
+
+  const filterRoleLabel =
+    roleFilter === 'BUYER' ? 'Bên mua' : roleFilter === 'SELLER' ? 'Bên bán' : 'Tất cả đối tác';
+
+  const runPartnerExport = async (mode: 'summary' | 'with-detail' | 'split') => {
     if (partnerRows.length === 0) {
       alert('Không có dữ liệu đối tác để xuất Excel.');
       return;
     }
+    setExporting(true);
+    try {
+      const filterNote = [
+        `Vai trò: ${filterRoleLabel}`,
+        search.trim() ? `Từ khóa: "${search.trim()}"` : '',
+      ]
+        .filter(Boolean)
+        .join(' | ');
 
-    const headers = [
-      'STT',
-      'Tên Đối Tác',
-      'Vai Trò',
-      'Số Chuyến',
-      'KL Nhập (kg)',
-      'KL Xuất (kg)',
-      'Tổng Khối Lượng (kg)',
-      'Giao Dịch Gần Nhất',
-    ];
+      const summarySheet: ExcelSheetSpec = {
+        sheetName: 'TongHop_DoiTac',
+        title: 'BÁO CÁO ĐỐI SOÁT SẢN LƯỢNG THEO ĐỐI TÁC',
+        tuNgay,
+        denNgay,
+        filterNote,
+        headers: [
+          'STT',
+          'Tên Đối Tác',
+          'Vai Trò',
+          'Số Chuyến',
+          'KL Nhập (kg)',
+          'KL Xuất (kg)',
+          'Tổng Khối Lượng (kg)',
+          'Giao Dịch Gần Nhất',
+        ],
+        rows: partnerRows.map((r, idx) => [
+          idx + 1,
+          r.tenDoiTac,
+          r.vaiTro,
+          r.soChuyen,
+          Math.round(r.nhapKg),
+          Math.round(r.xuatKg),
+          Math.round(r.tongKg),
+          r.giaoDichGanNhat ? formatDateTimeVN(r.giaoDichGanNhat) : '',
+        ]),
+        numericCols: { 0: '#,##0', 3: '#,##0', 4: '#,##0', 5: '#,##0', 6: '#,##0' },
+        sumCols: [3, 4, 5, 6],
+        summaryCells: {
+          1: { value: `${partnerRows.length} đối tác (${totalUniqueTrips} phiếu duy nhất)` },
+        },
+      };
 
-    const rows: (string | number)[][] = partnerRows.map((r, idx) => [
-      idx + 1,
-      r.tenDoiTac,
-      r.vaiTro,
-      r.soChuyen,
-      Number(r.nhapKg.toFixed(2)),
-      Number(r.xuatKg.toFixed(2)),
-      Number(r.tongKg.toFixed(2)),
-      r.giaoDichGanNhat ? new Date(r.giaoDichGanNhat).toLocaleString('vi-VN') : '',
-    ]);
+      if (mode === 'summary') {
+        await exportWorkbookToExcel([summarySheet], 'BaoCao_DoiTac');
+        return;
+      }
 
-    rows.push([
-      'TỔNG CỘNG (Duy nhất theo phiếu)',
-      `${partnerRows.length} đối tác`,
-      '',
-      totalUniqueTrips,
-      '',
-      '',
-      Number(totalUniqueKg.toFixed(2)),
-      '',
-    ]);
+      if (mode === 'with-detail') {
+        const uniqueMap = new Map<string, WeighingReportItem>();
+        for (const row of partnerRows) {
+          for (const tk of row.tickets) uniqueMap.set(tk.soPhieu, tk);
+        }
+        const uniqueTickets = Array.from(uniqueMap.values()).sort(
+          (a, b) => new Date(b.ngayGioCan).getTime() - new Date(a.ngayGioCan).getTime()
+        );
+        const detailSheet: ExcelSheetSpec = {
+          sheetName: 'ChiTiet_PhieuCan',
+          title: 'CHI TIẾT PHIẾU CÂN ĐỐI SOÁT THEO ĐỐI TÁC',
+          tuNgay,
+          denNgay,
+          filterNote,
+          headers: STANDARD_TICKET_HEADERS,
+          rows: uniqueTickets.map(mapTicketToStandardRow),
+          numericCols: STANDARD_TICKET_NUMERIC_COLS,
+          sumCols: STANDARD_TICKET_SUM_COLS,
+          summaryCells: { 1: { value: `${uniqueTickets.length} phiếu` } },
+        };
+        await exportWorkbookToExcel([summarySheet, detailSheet], 'BaoCao_DoiTac_KemChiTiet');
+        return;
+      }
 
-    await exportRowsToExcel({
-      headers,
-      rows,
-      colWidths: [8, 36, 14, 14, 16, 16, 22, 22],
-      sheetName: 'BaoCaoDoiTac',
-      filePrefix: 'BaoCao_DoiTac',
-    });
+      const splitSheets: ExcelSheetSpec[] = [
+        summarySheet,
+        ...partnerRows.map<ExcelSheetSpec>((r) => ({
+          sheetName: r.tenDoiTac,
+          title: `ĐỐI SOÁT PHIẾU CÂN ĐỐI TÁC: ${r.tenDoiTac} (${r.vaiTro})`,
+          tuNgay,
+          denNgay,
+          filterNote,
+          headers: STANDARD_TICKET_HEADERS,
+          rows: r.tickets.map(mapTicketToStandardRow),
+          numericCols: STANDARD_TICKET_NUMERIC_COLS,
+          sumCols: STANDARD_TICKET_SUM_COLS,
+          summaryCells: { 1: { value: `${r.tickets.length} lượt` } },
+        })),
+      ];
+      await exportWorkbookToExcel(splitSheets, 'BaoCao_DoiTac_TachSheet');
+    } catch (err) {
+      console.error('Lỗi xuất Excel Đối tác:', err);
+      alert('Không thể xuất file Excel. Vui lòng thử lại.');
+    } finally {
+      setExporting(false);
+    }
   };
+
+  const exportOptions: ExcelExportOption[] = [
+    {
+      id: 'summary',
+      label: '1. Xuất bảng tổng hợp Đối tác',
+      icon: FileSpreadsheet,
+      onSelect: () => runPartnerExport('summary'),
+    },
+    {
+      id: 'with-detail',
+      label: '2. Xuất kèm chi tiết phiếu cân',
+      icon: Layers,
+      onSelect: () => runPartnerExport('with-detail'),
+    },
+    {
+      id: 'split',
+      label: '3. Tách riêng từng Sheet theo Đối tác',
+      icon: FolderTree,
+      onSelect: () => runPartnerExport('split'),
+    },
+  ];
 
   const roleButtonClass = (active: boolean) =>
     `px-3 py-1.5 rounded-lg text-xs font-semibold border transition whitespace-nowrap ${
@@ -227,9 +321,6 @@ export const PartnerReportView: React.FC = () => {
         ? 'bg-amber-500 text-white border-amber-500 shadow-xs'
         : 'bg-slate-50 dark:bg-industrial-950 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-industrial-700 hover:bg-slate-100 dark:hover:bg-industrial-800'
     }`;
-
-  const filterRoleLabel =
-    roleFilter === 'BUYER' ? 'Bên mua' : roleFilter === 'SELLER' ? 'Bên bán' : 'Tất cả đối tác';
 
   return (
     <div className="space-y-4">
@@ -243,7 +334,8 @@ export const PartnerReportView: React.FC = () => {
         search={search}
         onChangeSearch={setSearch}
         searchPlaceholder="Tìm tên đối tác / khách hàng / nhà cung cấp..."
-        onExportExcel={() => void handleExportExcel()}
+        exportOptions={exportOptions}
+        exportLoading={exporting}
         onRefresh={refresh}
         loading={loading}
         extraFilters={

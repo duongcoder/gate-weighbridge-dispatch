@@ -1,16 +1,32 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowDownToLine, ArrowUpFromLine, Package, Scale, Award, Truck } from 'lucide-react';
+import {
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  Package,
+  Scale,
+  Award,
+  Truck,
+  FileSpreadsheet,
+  Layers,
+  FolderTree,
+} from 'lucide-react';
 import { WeighingReportItem } from '../../services/reportApi';
 import { formatWeightKg } from '../../utils/formatters';
 import {
-  exportRowsToExcel,
+  ExcelSheetSpec,
+  STANDARD_TICKET_HEADERS,
+  STANDARD_TICKET_NUMERIC_COLS,
+  STANDARD_TICKET_SUM_COLS,
+  exportWorkbookToExcel,
   getDefaultReportDates,
   isInboundOp,
   isOutboundOp,
+  mapTicketToStandardRow,
   normalizeTextKey,
 } from './reportUtils';
 import { usePeriodWeighings } from './usePeriodWeighings';
 import { ReportToolbar } from './ReportToolbar';
+import { ExcelExportOption } from './ExcelExportDropdown';
 import { ReportDrilldownTicketsModal } from './ReportDrilldownTicketsModal';
 
 interface GoodsAggregateRow {
@@ -103,55 +119,126 @@ export const GoodsReportView: React.FC = () => {
     return goodsRows.find((r) => r.key === selectedRow.key) ?? selectedRow;
   }, [goodsRows, selectedRow]);
 
-  const handleExportExcel = async () => {
+  const [exporting, setExporting] = useState<boolean>(false);
+
+  const runGoodsExport = async (mode: 'summary' | 'with-detail' | 'split') => {
     if (goodsRows.length === 0) {
       alert('Không có dữ liệu hàng hóa để xuất Excel.');
       return;
     }
+    setExporting(true);
+    try {
+      const filterNote = search.trim() ? `Từ khóa: "${search.trim()}"` : undefined;
+      const summarySheet: ExcelSheetSpec = {
+        sheetName: 'TongHop_HangHoa',
+        title: 'BÁO CÁO TỔNG HỢP SẢN LƯỢNG THEO HÀNG HÓA',
+        tuNgay,
+        denNgay,
+        filterNote,
+        headers: [
+          'STT',
+          'Tên Hàng Hóa',
+          'Số Lượt Cân',
+          'KL Hàng Nhập (kg)',
+          'KL Hàng Xuất (kg)',
+          'Tổng Khối Lượng (kg)',
+          'TB / Chuyến (kg)',
+          'Tỷ Trọng (%)',
+        ],
+        rows: goodsRows.map((r, idx) => [
+          idx + 1,
+          r.tenHangHoa,
+          r.soLuotCan,
+          Math.round(r.nhapKg),
+          Math.round(r.xuatKg),
+          Math.round(r.tongKg),
+          Math.round(r.tbChuyenKg),
+          Number(r.tyTrongPct.toFixed(1)),
+        ]),
+        numericCols: {
+          0: '#,##0',
+          2: '#,##0',
+          3: '#,##0',
+          4: '#,##0',
+          5: '#,##0',
+          6: '#,##0',
+          7: '#,##0.0',
+        },
+        sumCols: [2, 3, 4, 5],
+        summaryCells: {
+          1: { value: `${goodsRows.length} mặt hàng` },
+          6: { value: totalTrips > 0 ? Math.round(totalNetKg / totalTrips) : 0, format: '#,##0' },
+          7: { value: 100, format: '#,##0.0' },
+        },
+      };
 
-    const headers = [
-      'STT',
-      'Tên Hàng Hóa',
-      'Số Lượt Cân',
-      'KL Hàng Nhập (kg)',
-      'KL Hàng Xuất (kg)',
-      'Tổng Khối Lượng (kg)',
-      'TB / Chuyến (kg)',
-      'Tỷ Trọng (%)',
-    ];
+      if (mode === 'summary') {
+        await exportWorkbookToExcel([summarySheet], 'BaoCao_HangHoa');
+        return;
+      }
 
-    const rows: (string | number)[][] = goodsRows.map((r, idx) => [
-      idx + 1,
-      r.tenHangHoa,
-      r.soLuotCan,
-      Number(r.nhapKg.toFixed(2)),
-      Number(r.xuatKg.toFixed(2)),
-      Number(r.tongKg.toFixed(2)),
-      Number(r.tbChuyenKg.toFixed(2)),
-      Number(r.tyTrongPct.toFixed(1)),
-    ]);
+      if (mode === 'with-detail') {
+        const allTickets = goodsRows.flatMap((r) => r.tickets);
+        const detailSheet: ExcelSheetSpec = {
+          sheetName: 'ChiTiet_PhieuCan',
+          title: 'CHI TIẾT PHIẾU CÂN THEO HÀNG HÓA',
+          tuNgay,
+          denNgay,
+          filterNote,
+          headers: STANDARD_TICKET_HEADERS,
+          rows: allTickets.map(mapTicketToStandardRow),
+          numericCols: STANDARD_TICKET_NUMERIC_COLS,
+          sumCols: STANDARD_TICKET_SUM_COLS,
+          summaryCells: { 1: { value: `${allTickets.length} lượt` } },
+        };
+        await exportWorkbookToExcel([summarySheet, detailSheet], 'BaoCao_HangHoa_KemChiTiet');
+        return;
+      }
 
-    const totalNhap = goodsRows.reduce((s, r) => s + r.nhapKg, 0);
-    const totalXuat = goodsRows.reduce((s, r) => s + r.xuatKg, 0);
-    rows.push([
-      'TỔNG CỘNG',
-      `${goodsRows.length} mặt hàng`,
-      totalTrips,
-      Number(totalNhap.toFixed(2)),
-      Number(totalXuat.toFixed(2)),
-      Number(totalNetKg.toFixed(2)),
-      totalTrips > 0 ? Number((totalNetKg / totalTrips).toFixed(2)) : 0,
-      100,
-    ]);
-
-    await exportRowsToExcel({
-      headers,
-      rows,
-      colWidths: [8, 34, 14, 18, 18, 22, 18, 14],
-      sheetName: 'BaoCaoHangHoa',
-      filePrefix: 'BaoCao_HangHoa',
-    });
+      const splitSheets: ExcelSheetSpec[] = [
+        summarySheet,
+        ...goodsRows.map<ExcelSheetSpec>((r) => ({
+          sheetName: r.tenHangHoa,
+          title: `CHI TIẾT PHIẾU CÂN MẶT HÀNG: ${r.tenHangHoa}`,
+          tuNgay,
+          denNgay,
+          filterNote,
+          headers: STANDARD_TICKET_HEADERS,
+          rows: r.tickets.map(mapTicketToStandardRow),
+          numericCols: STANDARD_TICKET_NUMERIC_COLS,
+          sumCols: STANDARD_TICKET_SUM_COLS,
+          summaryCells: { 1: { value: `${r.tickets.length} lượt` } },
+        })),
+      ];
+      await exportWorkbookToExcel(splitSheets, 'BaoCao_HangHoa_TachSheet');
+    } catch (err) {
+      console.error('Lỗi xuất Excel Hàng hóa:', err);
+      alert('Không thể xuất file Excel. Vui lòng thử lại.');
+    } finally {
+      setExporting(false);
+    }
   };
+
+  const exportOptions: ExcelExportOption[] = [
+    {
+      id: 'summary',
+      label: '1. Xuất bảng tổng hợp Hàng hóa',
+      icon: FileSpreadsheet,
+      onSelect: () => runGoodsExport('summary'),
+    },
+    {
+      id: 'with-detail',
+      label: '2. Xuất kèm chi tiết phiếu cân',
+      icon: Layers,
+      onSelect: () => runGoodsExport('with-detail'),
+    },
+    {
+      id: 'split',
+      label: '3. Tách riêng từng Sheet theo Mặt hàng',
+      icon: FolderTree,
+      onSelect: () => runGoodsExport('split'),
+    },
+  ];
 
   return (
     <div className="space-y-4">
@@ -165,7 +252,8 @@ export const GoodsReportView: React.FC = () => {
         search={search}
         onChangeSearch={setSearch}
         searchPlaceholder="Tìm theo tên hàng hóa / vật tư..."
-        onExportExcel={() => void handleExportExcel()}
+        exportOptions={exportOptions}
+        exportLoading={exporting}
         onRefresh={refresh}
         loading={loading}
       />

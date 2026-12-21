@@ -1,7 +1,8 @@
 import React from 'react';
-import { Calendar, Download, RefreshCw, Search, X } from 'lucide-react';
+import { Calendar, RefreshCw, Search, X } from 'lucide-react';
 import { DateInputVN } from '../common/DateInputVN';
 import { getDefaultReportDates } from './reportUtils';
+import { ExcelExportDropdown, ExcelExportOption } from './ExcelExportDropdown';
 
 interface ReportToolbarProps {
   title: string;
@@ -13,7 +14,8 @@ interface ReportToolbarProps {
   search: string;
   onChangeSearch: (v: string) => void;
   searchPlaceholder: string;
-  onExportExcel: () => void;
+  exportOptions: ExcelExportOption[];
+  exportLoading?: boolean;
   onRefresh?: () => void;
   loading?: boolean;
   extraFilters?: React.ReactNode;
@@ -29,7 +31,8 @@ export const ReportToolbar: React.FC<ReportToolbarProps> = ({
   search,
   onChangeSearch,
   searchPlaceholder,
-  onExportExcel,
+  exportOptions,
+  exportLoading = false,
   onRefresh,
   loading = false,
   extraFilters,
@@ -73,15 +76,7 @@ export const ReportToolbar: React.FC<ReportToolbarProps> = ({
               <span>Làm mới</span>
             </button>
           )}
-          <button
-            type="button"
-            onClick={onExportExcel}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg shadow-sm transition active:scale-95"
-            title="Xuất bảng tổng hợp ra Excel (.xlsx)"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>Xuất Excel</span>
-          </button>
+          <ExcelExportDropdown options={exportOptions} loading={exportLoading} />
         </div>
       </div>
 

@@ -13,17 +13,20 @@ import {
   ArrowUpFromLine, 
   Search, 
   Filter, 
-  Download, 
   Calendar, 
   FileSpreadsheet, 
   Eye, 
   RefreshCw, 
   ChevronLeft, 
   ChevronRight, 
-  FileText
+  FileText,
+  Layers,
+  ListChecks,
+  FolderTree,
 } from 'lucide-react';
 import { formatWeightKg } from '../../utils/formatters';
 import { TripTimelineStep } from '../../types';
+import { useStore } from '../../store/dispatchStore';
 import { ReportTicketDetailModal } from './ReportTicketDetailModal';
 import { TripTimelineStepper } from '../dispatch/TripTimelineStepper';
 import {
@@ -32,6 +35,23 @@ import {
 } from '../dispatch/WarehouseScanHistoryModal';
 import { DateInputVN } from '../common/DateInputVN';
 import { usePolling, DEFAULT_POLL_INTERVAL_MS } from '../../hooks/usePolling';
+import { ExcelExportDropdown, ExcelExportOption } from './ExcelExportDropdown';
+import {
+  DETAILED_TICKET_HEADERS,
+  DETAILED_TICKET_NUMERIC_COLS,
+  DETAILED_TICKET_SUM_COLS,
+  ExcelSheetSpec,
+  STANDARD_TICKET_HEADERS,
+  STANDARD_TICKET_NUMERIC_COLS,
+  STANDARD_TICKET_SUM_COLS,
+  buildTicketEnrichmentIndex,
+  exportWorkbookToExcel,
+  isInboundOp,
+  isOutboundOp,
+  mapTicketToDetailedRow,
+  mapTicketToStandardRow,
+  normalizeTextKey,
+} from './reportUtils';
 
 function buildReportFallbackSteps(item: WeighingReportItem): TripTimelineStep[] {
   const hasWeigh1 = item.khoiLuongGross > 0;
@@ -84,6 +104,7 @@ function toLocalIsoDate(d: Date): string {
 }
 
 export const ReportsView: React.FC = () => {
+  const { commands, orders, trips, vehicles, cards } = useStore();
   // Filter States (local YYYY-MM-DD, tránh lệch múi giờ UTC)
   // Mặc định hiển thị đủ 30 ngày gần nhất tính cả ngày hiện tại (today - 29 ngày -> today).
   const now = new Date();
@@ -105,6 +126,7 @@ export const ReportsView: React.FC = () => {
 
   // Data States
   const [loading, setLoading] = useState<boolean>(false);
+  const [exporting, setExporting] = useState<boolean>(false);
   const [summary, setSummary] = useState<ReportSummary>({
     tongLuotCan: 0,
     tongSanLuongNet: 0,
@@ -215,84 +237,346 @@ export const ReportsView: React.FC = () => {
   const isPreset7Days = tuNgay === sevenDaysAgoStr && denNgay === todayStr;
   const isPresetThisMonth = tuNgay === firstDayOfMonth && denNgay === todayStr;
 
-  // Xuất file Excel thật (.xlsx) bằng SheetJS — nạp động thư viện, mỗi trường tách bạch một cột
-  const handleExportExcel = async () => {
-    const items = summary.items;
-    if (!items || items.length === 0) {
-      alert('Không có dữ liệu để xuất file.');
-      return;
+  const runReportExport = async (
+    mode: 'quick' | 'detailed' | 'multi-sheet' | 'split-goods'
+  ) => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const fullSummary = await reportApi.getAllWeighingReport({
+        tuNgay: tuNgay || undefined,
+        denNgay: denNgay || undefined,
+        nghiepVu: nghiepVu !== 'Tất cả' ? nghiepVu : undefined,
+        search: appliedSearch.trim() || undefined,
+      });
+      const allItems = fullSummary.items;
+      if (!allItems || allItems.length === 0) {
+        alert('Không có dữ liệu trong kỳ lọc để xuất file Excel.');
+        return;
+      }
+
+      const filterParts = [
+        `Nghiệp vụ: ${nghiepVu}`,
+        appliedSearch.trim() ? `Từ khóa: "${appliedSearch.trim()}"` : '',
+      ].filter(Boolean);
+      const filterNote = filterParts.join(' | ');
+      const enrichIdx = buildTicketEnrichmentIndex(commands, orders, trips, vehicles, cards);
+
+      const aggregateGoods = () => {
+        const map = new Map<
+          string,
+          { name: string; count: number; nhapKg: number; xuatKg: number; totalKg: number; tickets: WeighingReportItem[] }
+        >();
+        for (const it of allItems) {
+          const name = (it.hangHoa || '').trim() || 'Vật tư tổng hợp';
+          const key = normalizeTextKey(name);
+          const entry = map.get(key) ?? { name, count: 0, nhapKg: 0, xuatKg: 0, totalKg: 0, tickets: [] };
+          const net = it.khoiLuongNet || 0;
+          entry.count += 1;
+          if (isInboundOp(it.nghiepVu)) entry.nhapKg += net;
+          else if (isOutboundOp(it.nghiepVu)) entry.xuatKg += net;
+          entry.totalKg += net;
+          entry.tickets.push(it);
+          map.set(key, entry);
+        }
+        return Array.from(map.values()).sort((a, b) => b.totalKg - a.totalKg);
+      };
+
+      const aggregatePartners = () => {
+        const map = new Map<
+          string,
+          { name: string; hasBuyer: boolean; hasSeller: boolean; count: number; nhapKg: number; xuatKg: number; totalKg: number; latest: string }
+        >();
+        const touch = (rawName: string, isBuyer: boolean, it: WeighingReportItem) => {
+          const name = rawName.trim();
+          const key = normalizeTextKey(name);
+          const entry = map.get(key) ?? {
+            name,
+            hasBuyer: false,
+            hasSeller: false,
+            count: 0,
+            nhapKg: 0,
+            xuatKg: 0,
+            totalKg: 0,
+            latest: it.ngayGioCan,
+          };
+          if (isBuyer) entry.hasBuyer = true;
+          else entry.hasSeller = true;
+          entry.count += 1;
+          const net = it.khoiLuongNet || 0;
+          if (isInboundOp(it.nghiepVu)) entry.nhapKg += net;
+          else if (isOutboundOp(it.nghiepVu)) entry.xuatKg += net;
+          entry.totalKg += net;
+          if (new Date(it.ngayGioCan).getTime() > new Date(entry.latest).getTime()) {
+            entry.latest = it.ngayGioCan;
+          }
+          map.set(key, entry);
+        };
+        for (const it of allItems) {
+          const buyer = (it.buyer || '').trim() || (!(it.seller || '').trim() ? (it.khachHang || '').trim() : '');
+          const seller = (it.seller || '').trim();
+          if (buyer) touch(buyer, true, it);
+          if (seller && normalizeTextKey(seller) !== normalizeTextKey(buyer)) touch(seller, false, it);
+          else if (seller) {
+            const entry = map.get(normalizeTextKey(seller));
+            if (entry) entry.hasSeller = true;
+          }
+        }
+        return Array.from(map.values()).sort((a, b) => b.totalKg - a.totalKg);
+      };
+
+      if (mode === 'quick') {
+        await exportWorkbookToExcel(
+          [
+            {
+              sheetName: 'NhatKyCan',
+              title: 'BÁO CÁO NHẬT KÝ CÂN XE CHI TIẾT',
+              tuNgay,
+              denNgay,
+              filterNote,
+              headers: STANDARD_TICKET_HEADERS,
+              rows: allItems.map(mapTicketToStandardRow),
+              numericCols: STANDARD_TICKET_NUMERIC_COLS,
+              sumCols: STANDARD_TICKET_SUM_COLS,
+              summaryCells: { 1: { value: `${allItems.length} lượt` } },
+            },
+          ],
+          'BaoCao_NhatKyCan_Nhanh'
+        );
+        return;
+      }
+
+      if (mode === 'detailed') {
+        await exportWorkbookToExcel(
+          [
+            {
+              sheetName: 'ChiTiet_DayDu',
+              title: 'BÁO CÁO NHẬT KÝ CÂN XE CHI TIẾT ĐẦY ĐỦ (LỆNH, THẺ & 4 BƯỚC)',
+              tuNgay,
+              denNgay,
+              filterNote,
+              headers: DETAILED_TICKET_HEADERS,
+              rows: allItems.map((it, idx) => mapTicketToDetailedRow(it, idx, enrichIdx)),
+              numericCols: DETAILED_TICKET_NUMERIC_COLS,
+              sumCols: DETAILED_TICKET_SUM_COLS,
+              summaryCells: { 1: { value: `${allItems.length} lượt` } },
+            },
+          ],
+          'BaoCao_NhatKyCan_DayDu'
+        );
+        return;
+      }
+
+      if (mode === 'multi-sheet') {
+        const goodsList = aggregateGoods();
+        const partnersList = aggregatePartners();
+        const totalNetKg = allItems.reduce((s, x) => s + (x.khoiLuongNet || 0), 0);
+        const totalNhapKg = allItems.filter((x) => isInboundOp(x.nghiepVu)).reduce((s, x) => s + (x.khoiLuongNet || 0), 0);
+        const totalXuatKg = allItems.filter((x) => isOutboundOp(x.nghiepVu)).reduce((s, x) => s + (x.khoiLuongNet || 0), 0);
+
+        const overviewRows: (string | number)[][] = [
+          [1, 'Tổng số lượt cân trong kỳ', allItems.length, 'lượt'],
+          [2, 'Tổng khối lượng hàng thực cân (Net)', Math.round(totalNetKg), 'kg'],
+          [3, 'Tổng khối lượng hàng Nhập (kg)', Math.round(totalNhapKg), 'kg'],
+          [4, 'Tổng khối lượng hàng Xuất (kg)', Math.round(totalXuatKg), 'kg'],
+          [5, 'Số mặt hàng phát sinh', goodsList.length, 'mặt hàng'],
+          [6, 'Số đối tác giao dịch', partnersList.length, 'đơn vị'],
+        ];
+        goodsList.slice(0, 5).forEach((g, idx) => {
+          overviewRows.push([
+            7 + idx,
+            `Top ${idx + 1} Hàng hóa: ${g.name}`,
+            Math.round(g.totalKg),
+            `kg (${g.count} lượt)`,
+          ]);
+        });
+        partnersList.slice(0, 5).forEach((p, idx) => {
+          overviewRows.push([
+            7 + Math.min(5, goodsList.length) + idx,
+            `Top ${idx + 1} Đối tác: ${p.name}`,
+            Math.round(p.totalKg),
+            `kg (${p.count} lượt)`,
+          ]);
+        });
+
+        const sheets: ExcelSheetSpec[] = [
+          {
+            sheetName: 'TongHop_Chung',
+            title: 'BÁO CÁO TỔNG HỢP CHUNG TRẠM CÂN',
+            tuNgay,
+            denNgay,
+            filterNote,
+            headers: ['STT', 'Chỉ Tiêu Thống Kê', 'Giá Trị', 'Đơn Vị / Ghi Chú'],
+            rows: overviewRows,
+            numericCols: { 0: '#,##0', 2: '#,##0' },
+            hideSummaryRow: true,
+          },
+          {
+            sheetName: 'ChiTiet_LuotCan',
+            title: 'CHI TIẾT TOÀN BỘ LƯỢT CÂN TRONG KỲ',
+            tuNgay,
+            denNgay,
+            filterNote,
+            headers: DETAILED_TICKET_HEADERS,
+            rows: allItems.map((it, idx) => mapTicketToDetailedRow(it, idx, enrichIdx)),
+            numericCols: DETAILED_TICKET_NUMERIC_COLS,
+            sumCols: DETAILED_TICKET_SUM_COLS,
+            summaryCells: { 1: { value: `${allItems.length} lượt` } },
+          },
+          {
+            sheetName: 'Theo_HangHoa',
+            title: 'TỔNG HỢP SẢN LƯỢNG THEO HÀNG HÓA',
+            tuNgay,
+            denNgay,
+            filterNote,
+            headers: [
+              'STT',
+              'Tên Hàng Hóa',
+              'Số Lượt Cân',
+              'KL Nhập (kg)',
+              'KL Xuất (kg)',
+              'Tổng Khối Lượng (kg)',
+              'TB / Chuyến (kg)',
+              'Tỷ Trọng (%)',
+            ],
+            rows: goodsList.map((g, idx) => [
+              idx + 1,
+              g.name,
+              g.count,
+              Math.round(g.nhapKg),
+              Math.round(g.xuatKg),
+              Math.round(g.totalKg),
+              g.count > 0 ? Math.round(g.totalKg / g.count) : 0,
+              totalNetKg > 0 ? Number(((g.totalKg / totalNetKg) * 100).toFixed(1)) : 0,
+            ]),
+            numericCols: {
+              0: '#,##0',
+              2: '#,##0',
+              3: '#,##0',
+              4: '#,##0',
+              5: '#,##0',
+              6: '#,##0',
+              7: '#,##0.0',
+            },
+            sumCols: [2, 3, 4, 5],
+            summaryCells: { 7: { value: 100, format: '#,##0.0' } },
+          },
+          {
+            sheetName: 'Theo_DoiTac',
+            title: 'TỔNG HỢP SẢN LƯỢNG THEO ĐỐI TÁC',
+            tuNgay,
+            denNgay,
+            filterNote,
+            headers: [
+              'STT',
+              'Tên Đối Tác',
+              'Vai Trò',
+              'Số Chuyến',
+              'KL Nhập (kg)',
+              'KL Xuất (kg)',
+              'Tổng Khối Lượng (kg)',
+              'Giao Dịch Gần Nhất',
+            ],
+            rows: partnersList.map((p, idx) => [
+              idx + 1,
+              p.name,
+              p.hasBuyer && p.hasSeller ? 'Mua & Bán' : p.hasSeller ? 'Bên bán' : 'Bên mua',
+              p.count,
+              Math.round(p.nhapKg),
+              Math.round(p.xuatKg),
+              Math.round(p.totalKg),
+              new Date(p.latest).toLocaleString('vi-VN'),
+            ]),
+            numericCols: { 0: '#,##0', 3: '#,##0', 4: '#,##0', 5: '#,##0', 6: '#,##0' },
+            sumCols: [3, 4, 5, 6],
+          },
+        ];
+
+        await exportWorkbookToExcel(sheets, 'BaoCao_TongHop_DaSheet');
+        return;
+      }
+
+      // mode === 'split-goods'
+      const goodsList = aggregateGoods();
+      const totalNetKg = allItems.reduce((s, x) => s + (x.khoiLuongNet || 0), 0);
+      const sheets: ExcelSheetSpec[] = [
+        {
+          sheetName: 'MucLuc_HangHoa',
+          title: 'MỤC LỤC TỔNG HỢP SẢN LƯỢNG THEO MẶT HÀNG',
+          tuNgay,
+          denNgay,
+          filterNote,
+          headers: [
+            'STT',
+            'Tên Hàng Hóa',
+            'Số Lượt Cân',
+            'KL Nhập (kg)',
+            'KL Xuất (kg)',
+            'Tổng Khối Lượng (kg)',
+            'Tỷ Trọng (%)',
+          ],
+          rows: goodsList.map((g, idx) => [
+            idx + 1,
+            g.name,
+            g.count,
+            Math.round(g.nhapKg),
+            Math.round(g.xuatKg),
+            Math.round(g.totalKg),
+            totalNetKg > 0 ? Number(((g.totalKg / totalNetKg) * 100).toFixed(1)) : 0,
+          ]),
+          numericCols: { 0: '#,##0', 2: '#,##0', 3: '#,##0', 4: '#,##0', 5: '#,##0', 6: '#,##0.0' },
+          sumCols: [2, 3, 4, 5],
+          summaryCells: { 6: { value: 100, format: '#,##0.0' } },
+        },
+        ...goodsList.map<ExcelSheetSpec>((g) => ({
+          sheetName: g.name,
+          title: `CHI TIẾT PHIẾU CÂN MẶT HÀNG: ${g.name}`,
+          tuNgay,
+          denNgay,
+          filterNote,
+          headers: STANDARD_TICKET_HEADERS,
+          rows: g.tickets.map(mapTicketToStandardRow),
+          numericCols: STANDARD_TICKET_NUMERIC_COLS,
+          sumCols: STANDARD_TICKET_SUM_COLS,
+          summaryCells: { 1: { value: `${g.tickets.length} lượt` } },
+        })),
+      ];
+
+      await exportWorkbookToExcel(sheets, 'BaoCao_TachSheet_MatHang');
+    } catch (err) {
+      console.error('Lỗi xuất Excel:', err);
+      alert('Không thể xuất file Excel. Vui lòng thử lại.');
+    } finally {
+      setExporting(false);
     }
-
-    // Nạp động xlsx để không làm phình bundle chính
-    const XLSX = await import('xlsx');
-
-    const headers = [
-      'STT',
-      'Số Phiếu',
-      'Ngày Giờ Cân',
-      'Biển Số Xe',
-      'Lái Xe',
-      'Bên Mua',
-      'Bên Bán',
-      'Hàng Hóa',
-      'Loại Nghiệp Vụ',
-      'Tổng (kg)',
-      'Bì (kg)',
-      'Hàng (kg)',
-      'Người Cân',
-      'Trạng Thái'
-    ];
-
-    const rows: (string | number)[][] = items.map((it, idx) => [
-      idx + 1 + (pageIndex - 1) * pageSize,
-      it.soPhieu,
-      new Date(it.ngayGioCan).toLocaleString('vi-VN'),
-      it.bienSoXe,
-      it.driverName?.trim() || it.laiXe || 'Tài xế vãng lai',
-      it.buyer || it.khachHang || '',
-      it.seller || '',
-      it.hangHoa,
-      it.nghiepVu,
-      Number(it.khoiLuongGross.toFixed(2)),
-      Number(it.khoiLuongTare.toFixed(2)),
-      Number(it.khoiLuongNet.toFixed(2)),
-      it.nguoiCan,
-      it.trangThai
-    ]);
-
-    // Dòng tổng cộng: canh đúng cột khối lượng Net (index 11), các cột khác để trống
-    const summaryRow: (string | number)[] = new Array(headers.length).fill('');
-    summaryRow[0] = 'TỔNG CỘNG';
-    summaryRow[1] = `${summary.tongLuotCan} lượt`;
-    summaryRow[11] = Number(summary.tongSanLuongNet.toFixed(2));
-    rows.push(summaryRow);
-
-    const worksheet = XLSX.utils.aoa_to_sheet([headers, ...rows]);
-
-    // Độ rộng cột hợp lý cho từng cột để mở file là đọc được ngay
-    worksheet['!cols'] = [
-      { wch: 6 },   // STT
-      { wch: 16 },  // Số Phiếu
-      { wch: 20 },  // Ngày Giờ Cân
-      { wch: 14 },  // Biển Số Xe
-      { wch: 20 },  // Lái Xe
-      { wch: 28 },  // Bên Mua
-      { wch: 24 },  // Bên Bán
-      { wch: 24 },  // Hàng Hóa
-      { wch: 16 },  // Loại Nghiệp Vụ
-      { wch: 16 },  // Tổng (Gross)
-      { wch: 14 },  // Bì (Tare)
-      { wch: 16 },  // Hàng (Net)
-      { wch: 18 },  // Người Cân
-      { wch: 12 }   // Trạng Thái
-    ];
-
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'NhatKyCan');
-
-    const dateFormatted = toLocalIsoDate(new Date()).replace(/-/g, '');
-    XLSX.writeFile(workbook, `BaoCao_TramCan_${dateFormatted}.xlsx`);
   };
+
+  const reportExportOptions: ExcelExportOption[] = [
+    {
+      id: 'quick',
+      label: '1. Xuất bảng đang xem',
+      icon: FileSpreadsheet,
+      onSelect: () => runReportExport('quick'),
+    },
+    {
+      id: 'detailed',
+      label: '2. Xuất dữ liệu đầy đủ',
+      icon: ListChecks,
+      onSelect: () => runReportExport('detailed'),
+    },
+    {
+      id: 'multi-sheet',
+      label: '3. Xuất tổng hợp các Sheet',
+      icon: Layers,
+      onSelect: () => runReportExport('multi-sheet'),
+    },
+    {
+      id: 'split-goods',
+      label: '4. Tách riêng từng Sheet theo Mặt hàng',
+      icon: FolderTree,
+      onSelect: () => runReportExport('split-goods'),
+    },
+  ];
 
   // Total pages
   const totalPages = Math.max(1, Math.ceil(summary.totalCount / pageSize));
@@ -385,15 +669,7 @@ export const ReportsView: React.FC = () => {
 
           {/* Action Buttons: Export */}
           <div className="flex items-center gap-2 self-end lg:self-auto">
-            <button
-              type="button"
-              onClick={handleExportExcel}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg shadow-sm transition active:scale-95"
-              title="Xuất file Excel (.xlsx)"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>Xuất Excel</span>
-            </button>
+            <ExcelExportDropdown options={reportExportOptions} loading={exporting} />
           </div>
         </div>
 

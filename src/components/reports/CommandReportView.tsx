@@ -1,17 +1,32 @@
 import React, { useMemo, useState } from 'react';
-import { ClipboardList, Filter, Gauge, Scale, Target } from 'lucide-react';
+import {
+  ClipboardList,
+  Filter,
+  Gauge,
+  Scale,
+  Target,
+  FileSpreadsheet,
+  Layers,
+  FolderTree,
+} from 'lucide-react';
 import { Command, CommandStatus } from '../../types';
 import { WeighingReportItem } from '../../services/reportApi';
 import { useStore } from '../../store/dispatchStore';
 import { formatWeightKg } from '../../utils/formatters';
 import {
-  exportRowsToExcel,
+  ExcelSheetSpec,
+  STANDARD_TICKET_HEADERS,
+  STANDARD_TICKET_NUMERIC_COLS,
+  STANDARD_TICKET_SUM_COLS,
+  exportWorkbookToExcel,
   getDefaultReportDates,
+  mapTicketToStandardRow,
   normalizePlateKey,
   normalizeTextKey,
 } from './reportUtils';
 import { usePeriodWeighings } from './usePeriodWeighings';
 import { ReportToolbar } from './ReportToolbar';
+import { ExcelExportOption } from './ExcelExportDropdown';
 import { ReportDrilldownTicketsModal } from './ReportDrilldownTicketsModal';
 
 type CommandStatusFilter = 'ALL' | CommandStatus;
@@ -188,63 +203,144 @@ export const CommandReportView: React.FC = () => {
     return 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-industrial-800 dark:text-slate-400 dark:border-industrial-700';
   };
 
-  const handleExportExcel = async () => {
+  const [exporting, setExporting] = useState<boolean>(false);
+
+  const statusFilterText = statusFilter === 'ALL' ? 'Tất cả lệnh' : statusFilter;
+
+  const runCommandExport = async (mode: 'summary' | 'with-detail' | 'split') => {
     if (commandRows.length === 0) {
       alert('Không có dữ liệu lệnh để xuất Excel.');
       return;
     }
+    setExporting(true);
+    try {
+      const filterNote = [
+        `Trạng thái: ${statusFilterText}`,
+        search.trim() ? `Từ khóa: "${search.trim()}"` : '',
+      ]
+        .filter(Boolean)
+        .join(' | ');
 
-    const headers = [
-      'STT',
-      'Mã Lệnh',
-      'Trạng Thái',
-      'Bên Mua',
-      'Bên Bán',
-      'Hàng Hóa',
-      'Số Chuyến',
-      'KL Kế Hoạch (kg)',
-      'KL Thực Cân (kg)',
-      'Còn Lại / Chênh Lệch (kg)',
-      'Tiến Độ (%)',
-    ];
+      const summarySheet: ExcelSheetSpec = {
+        sheetName: 'TongHop_Lenh',
+        title: 'BÁO CÁO TIẾN ĐỘ THỰC HIỆN THEO LỆNH VẬN CHUYỂN',
+        tuNgay,
+        denNgay,
+        filterNote,
+        headers: [
+          'STT',
+          'Mã Lệnh',
+          'Trạng Thái',
+          'Bên Mua',
+          'Bên Bán',
+          'Hàng Hóa',
+          'Số Chuyến',
+          'KL Kế Hoạch (kg)',
+          'KL Thực Cân (kg)',
+          'Còn Lại / Chênh Lệch (kg)',
+          'Tiến Độ (%)',
+        ],
+        rows: commandRows.map((r, idx) => [
+          idx + 1,
+          r.command.code,
+          r.command.status,
+          r.command.customer || '',
+          r.command.seller || '',
+          r.command.material || '',
+          r.soChuyen,
+          Math.round(r.keHoachKg),
+          Math.round(r.thucCanKg),
+          Math.round(r.chenhLechKg),
+          Number(r.tienDoPct.toFixed(1)),
+        ]),
+        numericCols: {
+          0: '#,##0',
+          6: '#,##0',
+          7: '#,##0',
+          8: '#,##0',
+          9: '#,##0',
+          10: '#,##0.0',
+        },
+        sumCols: [6, 7, 8, 9],
+        summaryCells: {
+          1: { value: `${commandRows.length} lệnh` },
+          10: { value: Number(overallPct.toFixed(1)), format: '#,##0.0' },
+        },
+      };
 
-    const rows: (string | number)[][] = commandRows.map((r, idx) => [
-      idx + 1,
-      r.command.code,
-      r.command.status,
-      r.command.customer || '',
-      r.command.seller || '',
-      r.command.material || '',
-      r.soChuyen,
-      Number(r.keHoachKg.toFixed(2)),
-      Number(r.thucCanKg.toFixed(2)),
-      Number(r.chenhLechKg.toFixed(2)),
-      Number(r.tienDoPct.toFixed(1)),
-    ]);
+      if (mode === 'summary') {
+        await exportWorkbookToExcel([summarySheet], 'BaoCao_TheoLenh');
+        return;
+      }
 
-    const totalTrips = commandRows.reduce((s, r) => s + r.soChuyen, 0);
-    rows.push([
-      'TỔNG CỘNG',
-      `${commandRows.length} lệnh`,
-      '',
-      '',
-      '',
-      '',
-      totalTrips,
-      Number(totalPlannedKg.toFixed(2)),
-      Number(totalActualKg.toFixed(2)),
-      Number((totalPlannedKg - totalActualKg).toFixed(2)),
-      Number(overallPct.toFixed(1)),
-    ]);
+      if (mode === 'with-detail') {
+        const uniqueMap = new Map<string, WeighingReportItem>();
+        for (const r of commandRows) {
+          for (const tk of r.tickets) uniqueMap.set(tk.soPhieu, tk);
+        }
+        const detailTickets = Array.from(uniqueMap.values()).sort(
+          (a, b) => new Date(b.ngayGioCan).getTime() - new Date(a.ngayGioCan).getTime()
+        );
+        const detailSheet: ExcelSheetSpec = {
+          sheetName: 'ChiTiet_PhieuCan',
+          title: 'CHI TIẾT PHIẾU CÂN THUỘC CÁC LỆNH TRONG KỲ',
+          tuNgay,
+          denNgay,
+          filterNote,
+          headers: STANDARD_TICKET_HEADERS,
+          rows: detailTickets.map(mapTicketToStandardRow),
+          numericCols: STANDARD_TICKET_NUMERIC_COLS,
+          sumCols: STANDARD_TICKET_SUM_COLS,
+          summaryCells: { 1: { value: `${detailTickets.length} phiếu` } },
+        };
+        await exportWorkbookToExcel([summarySheet, detailSheet], 'BaoCao_TheoLenh_KemChiTiet');
+        return;
+      }
 
-    await exportRowsToExcel({
-      headers,
-      rows,
-      colWidths: [8, 14, 16, 28, 26, 22, 12, 18, 18, 22, 14],
-      sheetName: 'BaoCaoTheoLenh',
-      filePrefix: 'BaoCao_TheoLenh',
-    });
+      const splitSheets: ExcelSheetSpec[] = [
+        summarySheet,
+        ...commandRows.map<ExcelSheetSpec>((r) => ({
+          sheetName: r.command.code,
+          title: `CHI TIẾT PHIẾU CÂN LỆNH ${r.command.code} (${r.command.customer || '---'})`,
+          tuNgay,
+          denNgay,
+          filterNote,
+          headers: STANDARD_TICKET_HEADERS,
+          rows: r.tickets.map(mapTicketToStandardRow),
+          numericCols: STANDARD_TICKET_NUMERIC_COLS,
+          sumCols: STANDARD_TICKET_SUM_COLS,
+          summaryCells: { 1: { value: `${r.tickets.length} lượt` } },
+        })),
+      ];
+      await exportWorkbookToExcel(splitSheets, 'BaoCao_TheoLenh_TachSheet');
+    } catch (err) {
+      console.error('Lỗi xuất Excel Theo lệnh:', err);
+      alert('Không thể xuất file Excel. Vui lòng thử lại.');
+    } finally {
+      setExporting(false);
+    }
   };
+
+  const exportOptions: ExcelExportOption[] = [
+    {
+      id: 'summary',
+      label: '1. Xuất bảng tổng hợp Lệnh',
+      icon: FileSpreadsheet,
+      onSelect: () => runCommandExport('summary'),
+    },
+    {
+      id: 'with-detail',
+      label: '2. Xuất kèm chi tiết phiếu cân',
+      icon: Layers,
+      onSelect: () => runCommandExport('with-detail'),
+    },
+    {
+      id: 'split',
+      label: '3. Tách riêng từng Sheet theo Mã lệnh',
+      icon: FolderTree,
+      onSelect: () => runCommandExport('split'),
+    },
+  ];
 
   const statusPillClass = (active: boolean) =>
     `px-3 py-1.5 rounded-lg text-xs font-semibold border transition whitespace-nowrap ${
@@ -252,8 +348,6 @@ export const CommandReportView: React.FC = () => {
         ? 'bg-amber-500 text-white border-amber-500 shadow-xs'
         : 'bg-slate-50 dark:bg-industrial-950 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-industrial-700 hover:bg-slate-100 dark:hover:bg-industrial-800'
     }`;
-
-  const statusFilterText = statusFilter === 'ALL' ? 'Tất cả lệnh' : statusFilter;
 
   return (
     <div className="space-y-4">
@@ -267,7 +361,8 @@ export const CommandReportView: React.FC = () => {
         search={search}
         onChangeSearch={setSearch}
         searchPlaceholder="Tìm theo mã lệnh (CMD-...), bên mua, bên bán, hàng hóa..."
-        onExportExcel={() => void handleExportExcel()}
+        exportOptions={exportOptions}
+        exportLoading={exporting}
         onRefresh={refresh}
         loading={loading}
         extraFilters={
