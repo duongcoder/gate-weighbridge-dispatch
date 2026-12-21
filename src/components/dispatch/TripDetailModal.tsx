@@ -11,9 +11,6 @@ import {
   Printer,
   UserMinus,
   FileText,
-  Check,
-  Warehouse,
-  PackageCheck,
   Clock,
   MapPin,
   Camera,
@@ -25,6 +22,12 @@ import {
   QrCode,
   CheckCircle2,
 } from 'lucide-react';
+import {
+  Step1WeighEmptyIcon,
+  Step2WarehouseInIcon,
+  Step3WarehouseOutIcon,
+  Step4WeighLoadedIcon,
+} from '../common/TripStepIcons';
 
 interface TripDetailModalProps {
   isOpen: boolean;
@@ -37,13 +40,13 @@ interface TripDetailModalProps {
 function getTimelineIcon(stepCode: TripTimelineStep['stepCode']) {
   switch (stepCode) {
     case 'WEIGH_1':
-      return Scale;
+      return Step1WeighEmptyIcon;
     case 'WAREHOUSE_IN':
-      return Warehouse;
+      return Step2WarehouseInIcon;
     case 'WAREHOUSE_OUT':
-      return PackageCheck;
+      return Step3WarehouseOutIcon;
     case 'WEIGH_2':
-      return Scale;
+      return Step4WeighLoadedIcon;
     default:
       return Clock;
   }
@@ -244,22 +247,20 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
                     {/* Left Vertical Line & Node */}
                     <div className="flex flex-col items-center">
                       <div
-                        className={`w-7 h-7 rounded-full border flex items-center justify-center shrink-0 z-10 ${
+                        className={`w-12 h-12 rounded-2xl border flex items-center justify-center shrink-0 z-10 ${
                           isWrongWarehouse
                             ? 'bg-rose-600 border-rose-500 text-white ring-4 ring-rose-500/25 shadow-sm'
                             : isCompleted
-                            ? 'bg-emerald-500 border-emerald-600 text-white shadow-sm'
+                            ? 'bg-gradient-to-br from-emerald-500 to-emerald-600 border-emerald-500 text-white shadow-sm shadow-emerald-500/25'
                             : isCurrent
                             ? 'bg-amber-500 border-amber-400 text-white ring-4 ring-amber-500/20 animate-pulse'
-                            : 'bg-white dark:bg-industrial-900 border-slate-300 dark:border-industrial-700 text-slate-400'
+                            : 'bg-white dark:bg-industrial-900 border-slate-200 dark:border-industrial-700 text-slate-400 dark:text-slate-500'
                         }`}
                       >
                         {isWrongWarehouse ? (
-                          <AlertTriangle className="w-3.5 h-3.5" />
-                        ) : isCompleted ? (
-                          <Check className="w-4 h-4 stroke-[3]" />
+                          <AlertTriangle className="w-6 h-6" />
                         ) : (
-                          <Icon className="w-3.5 h-3.5" />
+                          <Icon className="w-7 h-7" />
                         )}
                       </div>
                       {idx < steps.length - 1 && (

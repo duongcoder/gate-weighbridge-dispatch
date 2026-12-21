@@ -613,7 +613,7 @@ export const ReportsView: React.FC = () => {
                 <th className="py-2.5 px-2.5 min-w-[76px] text-right text-emerald-600 dark:text-emerald-400 whitespace-nowrap">Hàng</th>
                 <th className="py-2.5 px-2.5 min-w-[90px] whitespace-nowrap">Cân Viên</th>
                 <th className="py-2.5 px-2 text-center w-14 min-w-[56px] whitespace-nowrap print:hidden">Thao Tác</th>
-                <th className="py-2.5 px-2.5 text-center w-[172px] min-w-[172px] whitespace-nowrap sticky right-0 z-20 bg-slate-50 dark:bg-industrial-950 border-l border-slate-200 dark:border-industrial-800 print:hidden">
+                <th className="py-2.5 px-2.5 text-center w-[184px] min-w-[184px] whitespace-nowrap sticky right-0 z-20 bg-slate-50 dark:bg-industrial-950 border-l border-slate-200 dark:border-industrial-800 print:hidden">
                   Tiến Trình
                 </th>
               </tr>
@@ -692,7 +692,7 @@ export const ReportsView: React.FC = () => {
                         </button>
                       </div>
                     </td>
-                    <td className="py-2 px-2.5 align-middle w-[172px] min-w-[172px] text-center whitespace-nowrap sticky right-0 z-10 bg-white dark:bg-industrial-900 group-hover:bg-slate-50 dark:group-hover:bg-industrial-800 border-l border-slate-200 dark:border-industrial-800 transition-colors print:hidden">
+                    <td className="py-2 px-2.5 align-middle w-[184px] min-w-[184px] text-center whitespace-nowrap sticky right-0 z-10 bg-white dark:bg-industrial-900 group-hover:bg-slate-50 dark:group-hover:bg-industrial-800 border-l border-slate-200 dark:border-industrial-800 transition-colors print:hidden">
                       <TripTimelineStepper
                         steps={it.steps && it.steps.length === 4 ? it.steps : buildReportFallbackSteps(it)}
                         warehouseScanLogs={it.warehouseScanLogs}

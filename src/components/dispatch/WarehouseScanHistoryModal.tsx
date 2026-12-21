@@ -8,13 +8,15 @@ import {
   AlertTriangle,
   CheckCircle2,
   HelpCircle,
-  Warehouse,
-  PackageCheck,
   MapPin,
   Clock,
   FileText,
   Truck,
 } from 'lucide-react';
+import {
+  Step2WarehouseInIcon,
+  Step3WarehouseOutIcon,
+} from '../common/TripStepIcons';
 
 export interface WarehouseScanHistoryContext {
   plateNumber: string;
@@ -38,14 +40,14 @@ function getDirectionBadge(direction: string) {
   if (direction === 'WAREHOUSE_IN') {
     return {
       label: 'Vào kho',
-      icon: Warehouse,
+      icon: Step2WarehouseInIcon,
       cls: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/70 dark:text-sky-300 dark:border-sky-800',
     };
   }
   if (direction === 'WAREHOUSE_OUT') {
     return {
       label: 'Ra kho',
-      icon: PackageCheck,
+      icon: Step3WarehouseOutIcon,
       cls: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/70 dark:text-indigo-300 dark:border-indigo-800',
     };
   }

@@ -6,8 +6,6 @@ import { formatDateTime } from '../../utils/formatters';
 import {
   Scale,
   Warehouse,
-  PackageCheck,
-  CheckCircle2,
   Clock,
   MapPin,
   FileText,
@@ -17,6 +15,12 @@ import {
   AlertTriangle,
   QrCode,
 } from 'lucide-react';
+import {
+  Step1WeighEmptyIcon,
+  Step2WarehouseInIcon,
+  Step3WarehouseOutIcon,
+  Step4WeighLoadedIcon,
+} from '../common/TripStepIcons';
 
 interface TripTimelineStepperProps {
   trip?: OrderTrip;
@@ -52,13 +56,13 @@ function getWaitingMessage(stepCode: TripTimelineStep['stepCode']): string {
 function getStepIcon(stepCode: TripTimelineStep['stepCode']) {
   switch (stepCode) {
     case 'WEIGH_1':
-      return Scale;
+      return Step1WeighEmptyIcon;
     case 'WAREHOUSE_IN':
-      return Warehouse;
+      return Step2WarehouseInIcon;
     case 'WAREHOUSE_OUT':
-      return PackageCheck;
+      return Step3WarehouseOutIcon;
     case 'WEIGH_2':
-      return CheckCircle2;
+      return Step4WeighLoadedIcon;
     default:
       return Clock;
   }
@@ -257,7 +261,7 @@ export const TripTimelineStepper: React.FC<TripTimelineStepperProps> = ({
 
   return (
     <div className="flex items-center justify-center w-full">
-      <div className="flex items-center justify-center w-full max-w-[176px]">
+      <div className="inline-flex items-center gap-1">
         {steps.map((step, idx) => {
           const isCompleted = step.status === 'COMPLETED';
           const isCurrent = step.status === 'CURRENT';
@@ -266,30 +270,21 @@ export const TripTimelineStepper: React.FC<TripTimelineStepperProps> = ({
           const showHistoryWarningDot =
             isWh && isCompleted && step.isWarehouseValid !== false && step.hasWrongWarehouseScan === true;
 
-          const nextStep = steps[idx + 1];
-          const nextIsWrongWh =
-            nextStep && isWarehouseStep(nextStep.stepCode) && nextStep.status === 'COMPLETED' && nextStep.isWarehouseValid === false;
           const Icon = getStepIcon(step.stepCode);
 
           const nodeClass = isWrongWarehouse
-            ? 'bg-rose-600 text-white border-rose-500 ring-4 ring-rose-500/30 shadow-sm shadow-rose-600/30'
+            ? 'bg-rose-600 text-white ring-2 ring-rose-500/40 shadow-sm shadow-rose-600/30'
             : isCompleted
-            ? 'bg-emerald-500 text-white border-emerald-600 shadow-sm shadow-emerald-500/25'
+            ? 'bg-emerald-500 text-white shadow-sm shadow-emerald-500/25'
             : isCurrent
-            ? 'bg-amber-500 text-white border-amber-400 ring-4 ring-amber-500/25 animate-pulse shadow-sm shadow-amber-500/30'
-            : 'bg-slate-200/80 text-slate-400 border-slate-300 dark:bg-slate-800/80 dark:text-slate-500 dark:border-slate-700';
+            ? 'bg-amber-500 text-white shadow-sm shadow-amber-500/30 ring-2 ring-amber-400/40'
+            : 'bg-slate-100/90 dark:bg-industrial-800 border border-slate-200/90 dark:border-industrial-700 text-slate-400 dark:text-slate-500';
 
           const connectorClass = isWrongWarehouse
             ? 'bg-rose-500'
-            : isCompleted && nextIsWrongWh
-            ? 'bg-gradient-to-r from-emerald-500 to-rose-500'
-            : isCompleted && nextStep?.status === 'COMPLETED'
-            ? 'bg-emerald-500'
-            : isCompleted && nextStep?.status === 'CURRENT'
-            ? 'bg-gradient-to-r from-emerald-500 to-amber-400'
             : isCompleted
             ? 'bg-emerald-500'
-            : 'bg-slate-200 dark:bg-slate-700/80';
+            : 'bg-slate-200 dark:bg-industrial-700';
 
           return (
             <React.Fragment key={step.stepCode}>
@@ -298,9 +293,9 @@ export const TripTimelineStepper: React.FC<TripTimelineStepperProps> = ({
                 onMouseEnter={(e) => handleMouseEnter(e, step)}
                 onMouseLeave={handleMouseLeave}
                 aria-label={`Bước ${step.stepNumber}/4: ${step.label}`}
-                className={`relative w-8 h-8 rounded-full border flex items-center justify-center shrink-0 cursor-pointer hover:scale-110 transition-transform ${nodeClass}`}
+                className={`relative w-[34px] h-[34px] rounded-[10px] flex items-center justify-center shrink-0 cursor-pointer transition-transform duration-150 hover:scale-110 ${nodeClass}`}
               >
-                <Icon className="w-4 h-4" />
+                <Icon className="w-[21px] h-[21px]" />
                 {showHistoryWarningDot && (
                   <span
                     className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-white dark:ring-industrial-900"
@@ -310,7 +305,7 @@ export const TripTimelineStepper: React.FC<TripTimelineStepperProps> = ({
               </div>
 
               {idx < steps.length - 1 && (
-                <div className={`h-[2px] flex-1 min-w-[10px] rounded-full transition-colors ${connectorClass}`} />
+                <div className={`w-1.5 h-[2.5px] rounded-full transition-colors shrink-0 ${connectorClass}`} />
               )}
             </React.Fragment>
           );
