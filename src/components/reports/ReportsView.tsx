@@ -14,7 +14,6 @@ import {
   Search, 
   Filter, 
   Download, 
-  Printer, 
   Calendar, 
   FileSpreadsheet, 
   Eye, 
@@ -295,11 +294,6 @@ export const ReportsView: React.FC = () => {
     XLSX.writeFile(workbook, `BaoCao_TramCan_${dateFormatted}.xlsx`);
   };
 
-  // Print Report
-  const handlePrint = () => {
-    window.print();
-  };
-
   // Total pages
   const totalPages = Math.max(1, Math.ceil(summary.totalCount / pageSize));
 
@@ -319,24 +313,6 @@ export const ReportsView: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      {/* =========================================================================
-          PRINT HEADER (Visible ONLY on window.print)
-          ========================================================================= */}
-      <div className="hidden print:block mb-6 text-center border-b pb-4">
-        <h2 className="text-xl font-bold uppercase tracking-wider text-black">
-          TRẠM CÂN ĐIỆN TỬ CÔNG NGHIỆP & KIỂM SOÁT CỔNG
-        </h2>
-        <h1 className="text-2xl font-black text-black mt-1">
-          BÁO CÁO NHẬT KÝ CÂN XE & TỔNG HỢP SẢN LƯỢNG
-        </h1>
-        <p className="text-sm text-gray-600 mt-1">
-          Khoảng thời gian: Từ ngày <b>{tuNgay}</b> đến ngày <b>{denNgay}</b> | Nghiệp vụ: <b>{nghiepVu}</b>
-        </p>
-        <p className="text-xs text-gray-500 mt-0.5">
-          Thời điểm in: {new Date().toLocaleString('vi-VN')} | Đơn vị tính: kg
-        </p>
-      </div>
-
       {/* =========================================================================
           1. FILTER BAR (Screen only)
           ========================================================================= */}
@@ -407,25 +383,16 @@ export const ReportsView: React.FC = () => {
             </div>
           </div>
 
-          {/* Action Buttons: Export & Print */}
+          {/* Action Buttons: Export */}
           <div className="flex items-center gap-2 self-end lg:self-auto">
             <button
               type="button"
               onClick={handleExportExcel}
               className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg shadow-sm transition active:scale-95"
-              title="Xuất file CSV mở trên Excel chuẩn UTF-8 tiếng Việt"
+              title="Xuất file Excel (.xlsx)"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Xuất Excel</span>
-            </button>
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-industrial-800 hover:bg-slate-200 dark:hover:bg-industrial-700 border border-slate-200 dark:border-industrial-700 rounded-lg shadow-sm transition active:scale-95"
-              title="In bảng kê báo cáo chuẩn A4 ngang"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              <span>In Báo Cáo</span>
             </button>
           </div>
         </div>
@@ -754,28 +721,6 @@ export const ReportsView: React.FC = () => {
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>
-        </div>
-      </div>
-
-      {/* =========================================================================
-          PRINT SIGNATURE BLOCK (Visible ONLY on window.print)
-          ========================================================================= */}
-      <div className="hidden print:grid grid-cols-3 gap-8 mt-12 text-center text-black pt-6">
-        <div>
-          <p className="font-bold text-sm">NGƯỜI LẬP BIỂU</p>
-          <p className="text-xs text-gray-500 italic mt-0.5">(Ký, ghi rõ họ tên)</p>
-          <div className="h-20" />
-        </div>
-        <div>
-          <p className="font-bold text-sm">CÂN VIÊN TRỰC CA</p>
-          <p className="text-xs text-gray-500 italic mt-0.5">(Ký, ghi rõ họ tên)</p>
-          <div className="h-20" />
-          <p className="font-bold text-xs">{summary.items[0]?.nguoiCan || ''}</p>
-        </div>
-        <div>
-          <p className="font-bold text-sm">THỦ TRƯỞNG ĐƠN VỊ</p>
-          <p className="text-xs text-gray-500 italic mt-0.5">(Ký, đóng dấu)</p>
-          <div className="h-20" />
         </div>
       </div>
 

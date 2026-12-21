@@ -372,13 +372,13 @@ export function App() {
 
             {isReportTab(activeTab) && (
               (isSuperAdmin || hasPermission('Frm_Reports', 'baoCao') || hasPermission('Frm_Reports', 'xem') || hasPermission('Frm_WeighingTicket', 'baoCao')) ? (
-                <div className="printable-report-area">
+                <>
                   <ReportSubNav />
                   {activeTab === 'reports' && <ReportsView />}
                   {activeTab === 'reports-goods' && <GoodsReportView />}
                   {activeTab === 'reports-partners' && <PartnerReportView />}
                   {activeTab === 'reports-commands' && <CommandReportView />}
-                </div>
+                </>
               ) : (
                 <div className="py-12 text-center text-slate-500 bg-white dark:bg-industrial-900 rounded-xl border border-slate-200 dark:border-industrial-800">
                   <p className="font-semibold">Bạn không có quyền truy cập phân hệ Báo cáo.</p>

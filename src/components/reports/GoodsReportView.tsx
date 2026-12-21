@@ -10,7 +10,7 @@ import {
   normalizeTextKey,
 } from './reportUtils';
 import { usePeriodWeighings } from './usePeriodWeighings';
-import { ReportPrintHeader, ReportPrintSignature, ReportToolbar } from './ReportToolbar';
+import { ReportToolbar } from './ReportToolbar';
 import { ReportDrilldownTicketsModal } from './ReportDrilldownTicketsModal';
 
 interface GoodsAggregateRow {
@@ -155,13 +155,6 @@ export const GoodsReportView: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      <ReportPrintHeader
-        reportHeading="BÁO CÁO TỔNG HỢP SẢN LƯỢNG THEO HÀNG HÓA"
-        tuNgay={tuNgay}
-        denNgay={denNgay}
-        filterSummary={search.trim() ? `Từ khóa: ${search.trim()}` : undefined}
-      />
-
       <ReportToolbar
         title="Báo Cáo Theo Hàng Hóa"
         subtitle="Tổng hợp sản lượng nhập/xuất, số lượt cân và tỷ trọng từng loại vật tư trong kỳ"
@@ -351,8 +344,6 @@ export const GoodsReportView: React.FC = () => {
           </table>
         </div>
       </div>
-
-      <ReportPrintSignature />
 
       <ReportDrilldownTicketsModal
         isOpen={Boolean(liveSelectedRow)}

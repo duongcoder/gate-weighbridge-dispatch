@@ -10,7 +10,7 @@ import {
   normalizeTextKey,
 } from './reportUtils';
 import { usePeriodWeighings } from './usePeriodWeighings';
-import { ReportPrintHeader, ReportPrintSignature, ReportToolbar } from './ReportToolbar';
+import { ReportToolbar } from './ReportToolbar';
 import { ReportDrilldownTicketsModal } from './ReportDrilldownTicketsModal';
 
 type PartnerRoleFilter = 'ALL' | 'BUYER' | 'SELLER';
@@ -233,13 +233,6 @@ export const PartnerReportView: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      <ReportPrintHeader
-        reportHeading="BÁO CÁO ĐỐI SOÁT SẢN LƯỢNG THEO ĐỐI TÁC"
-        tuNgay={tuNgay}
-        denNgay={denNgay}
-        filterSummary={`Vai trò: ${filterRoleLabel}${search.trim() ? ` | Từ khóa: ${search.trim()}` : ''}`}
-      />
-
       <ReportToolbar
         title="Báo Cáo Theo Đối Tác"
         subtitle="Theo dõi khối lượng giao nhận theo từng Khách hàng (Bên mua) & Nhà cung cấp (Bên bán)"
@@ -444,8 +437,6 @@ export const PartnerReportView: React.FC = () => {
           </table>
         </div>
       </div>
-
-      <ReportPrintSignature />
 
       <ReportDrilldownTicketsModal
         isOpen={Boolean(liveSelectedRow)}

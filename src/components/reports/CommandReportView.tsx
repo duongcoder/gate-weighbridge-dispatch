@@ -11,7 +11,7 @@ import {
   normalizeTextKey,
 } from './reportUtils';
 import { usePeriodWeighings } from './usePeriodWeighings';
-import { ReportPrintHeader, ReportPrintSignature, ReportToolbar } from './ReportToolbar';
+import { ReportToolbar } from './ReportToolbar';
 import { ReportDrilldownTicketsModal } from './ReportDrilldownTicketsModal';
 
 type CommandStatusFilter = 'ALL' | CommandStatus;
@@ -257,15 +257,6 @@ export const CommandReportView: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      <ReportPrintHeader
-        reportHeading="BÁO CÁO TIẾN ĐỘ THỰC HIỆN THEO LỆNH VẬN CHUYỂN"
-        tuNgay={tuNgay}
-        denNgay={denNgay}
-        filterSummary={`Trạng thái lệnh: ${statusFilterText}${
-          search.trim() ? ` | Từ khóa: ${search.trim()}` : ''
-        }`}
-      />
-
       <ReportToolbar
         title="Báo Cáo Theo Lệnh"
         subtitle="Đối chiếu sản lượng kế hoạch với khối lượng thực cân trong kỳ của từng lệnh vận chuyển"
@@ -523,8 +514,6 @@ export const CommandReportView: React.FC = () => {
           </table>
         </div>
       </div>
-
-      <ReportPrintSignature />
 
       <ReportDrilldownTicketsModal
         isOpen={Boolean(liveSelectedRow)}

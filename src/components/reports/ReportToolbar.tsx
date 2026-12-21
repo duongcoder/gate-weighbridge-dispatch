@@ -1,5 +1,5 @@
 import React from 'react';
-import { Calendar, Download, Printer, RefreshCw, Search, X } from 'lucide-react';
+import { Calendar, Download, RefreshCw, Search, X } from 'lucide-react';
 import { DateInputVN } from '../common/DateInputVN';
 import { getDefaultReportDates } from './reportUtils';
 
@@ -14,7 +14,6 @@ interface ReportToolbarProps {
   onChangeSearch: (v: string) => void;
   searchPlaceholder: string;
   onExportExcel: () => void;
-  onPrint?: () => void;
   onRefresh?: () => void;
   loading?: boolean;
   extraFilters?: React.ReactNode;
@@ -31,7 +30,6 @@ export const ReportToolbar: React.FC<ReportToolbarProps> = ({
   onChangeSearch,
   searchPlaceholder,
   onExportExcel,
-  onPrint = () => window.print(),
   onRefresh,
   loading = false,
   extraFilters,
@@ -50,7 +48,7 @@ export const ReportToolbar: React.FC<ReportToolbarProps> = ({
     }`;
 
   return (
-    <div className="print:hidden bg-white dark:bg-industrial-900 border border-slate-200 dark:border-industrial-800 rounded-xl p-4 shadow-sm space-y-3">
+    <div className="bg-white dark:bg-industrial-900 border border-slate-200 dark:border-industrial-800 rounded-xl p-4 shadow-sm space-y-3">
       {/* Title + Action Row */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
@@ -83,15 +81,6 @@ export const ReportToolbar: React.FC<ReportToolbarProps> = ({
           >
             <Download className="w-3.5 h-3.5" />
             <span>Xuất Excel</span>
-          </button>
-          <button
-            type="button"
-            onClick={onPrint}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-industrial-800 hover:bg-slate-200 dark:hover:bg-industrial-700 border border-slate-200 dark:border-industrial-700 rounded-lg shadow-sm transition active:scale-95"
-            title="In báo cáo chuẩn A4"
-          >
-            <Printer className="w-3.5 h-3.5" />
-            <span>In Báo Cáo</span>
           </button>
         </div>
       </div>
@@ -171,51 +160,3 @@ export const ReportToolbar: React.FC<ReportToolbarProps> = ({
     </div>
   );
 };
-
-interface ReportPrintChromeProps {
-  reportHeading: string;
-  tuNgay: string;
-  denNgay: string;
-  filterSummary?: string;
-}
-
-export const ReportPrintHeader: React.FC<ReportPrintChromeProps> = ({
-  reportHeading,
-  tuNgay,
-  denNgay,
-  filterSummary,
-}) => (
-  <div className="hidden print:block mb-6 text-center border-b pb-4">
-    <h2 className="text-xl font-bold uppercase tracking-wider text-black">
-      TRẠM CÂN ĐIỆN TỬ CÔNG NGHIỆP &amp; KIỂM SOÁT CỔNG
-    </h2>
-    <h1 className="text-2xl font-black text-black mt-1">{reportHeading}</h1>
-    <p className="text-sm text-gray-600 mt-1">
-      Kỳ báo cáo: Từ ngày <b>{tuNgay}</b> đến ngày <b>{denNgay}</b>
-      {filterSummary ? ` | ${filterSummary}` : ''}
-    </p>
-    <p className="text-xs text-gray-500 mt-0.5">
-      Thời điểm in: {new Date().toLocaleString('vi-VN')} | Đơn vị tính: kg
-    </p>
-  </div>
-);
-
-export const ReportPrintSignature: React.FC = () => (
-  <div className="hidden print:grid grid-cols-3 gap-8 mt-12 text-center text-black pt-6">
-    <div>
-      <p className="font-bold text-sm">NGƯỜI LẬP BIỂU</p>
-      <p className="text-xs text-gray-500 italic mt-0.5">(Ký, ghi rõ họ tên)</p>
-      <div className="h-20" />
-    </div>
-    <div>
-      <p className="font-bold text-sm">CÂN VIÊN / KẾ TOÁN</p>
-      <p className="text-xs text-gray-500 italic mt-0.5">(Ký, ghi rõ họ tên)</p>
-      <div className="h-20" />
-    </div>
-    <div>
-      <p className="font-bold text-sm">THỦ TRƯỞNG ĐƠN VỊ</p>
-      <p className="text-xs text-gray-500 italic mt-0.5">(Ký, đóng dấu)</p>
-      <div className="h-20" />
-    </div>
-  </div>
-);
