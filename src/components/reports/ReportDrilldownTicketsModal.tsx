@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Eye, FileText, Package, Scale } from 'lucide-react';
+import { FileText, Package, Scale } from 'lucide-react';
 import { Modal } from '../common/Modal';
 import { WeighingReportItem } from '../../services/reportApi';
 import { formatWeightKg } from '../../utils/formatters';
@@ -102,7 +102,9 @@ export const ReportDrilldownTicketsModal: React.FC<ReportDrilldownTicketsModalPr
       <Modal
         isOpen={isOpen}
         onClose={onClose}
-        maxWidth="4xl"
+        maxWidth="wide"
+        backdropClassName="p-3 sm:p-5"
+        bodyClassName="p-4 sm:p-6 flex flex-col flex-1 min-h-0 overflow-hidden text-industrial-800 dark:text-industrial-200"
         title={
           <div className="flex items-center gap-2">
             <span className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
@@ -113,9 +115,9 @@ export const ReportDrilldownTicketsModal: React.FC<ReportDrilldownTicketsModalPr
         }
         subtitle={subtitle}
       >
-        <div className="space-y-4">
+        <div className="flex flex-col flex-1 min-h-0 gap-4">
           {/* Summary Strip */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="shrink-0 grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="px-4 py-3 rounded-xl bg-slate-50 dark:bg-industrial-950 border border-slate-200 dark:border-industrial-800 flex items-center justify-between">
               <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                 <Package className="w-4 h-4 text-amber-500" />
@@ -137,34 +139,33 @@ export const ReportDrilldownTicketsModal: React.FC<ReportDrilldownTicketsModalPr
           </div>
 
           {/* Drilldown Tickets Table */}
-          <div className="rounded-xl border border-slate-200 dark:border-industrial-800 overflow-hidden bg-white dark:bg-industrial-900">
-            <div className="overflow-x-auto max-h-[58vh]">
-              <table className="w-full min-w-[900px] text-left text-xs border-collapse">
+          <div className="flex-1 min-h-0 flex flex-col rounded-xl border border-slate-200 dark:border-industrial-800 overflow-hidden bg-white dark:bg-industrial-900">
+            <div className="flex-1 min-h-0 overflow-y-auto overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse">
                 <thead className="sticky top-0 z-10 bg-slate-100 dark:bg-industrial-950 border-b border-slate-200 dark:border-industrial-800 text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400">
                   <tr className="divide-x divide-slate-200 dark:divide-industrial-800">
-                    <th className="py-2.5 px-2 text-center w-11 whitespace-nowrap">STT</th>
-                    <th className="py-2.5 px-2.5 whitespace-nowrap">Số Phiếu</th>
-                    <th className="py-2.5 px-2.5 whitespace-nowrap">Ngày Giờ</th>
-                    <th className="py-2.5 px-2.5 whitespace-nowrap">Biển Số Xe</th>
+                    <th className="py-2.5 px-2.5 text-center w-12 whitespace-nowrap">STT</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">Số Phiếu</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">Ngày Giờ</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">Biển Số Xe</th>
                     {highlightPartnerName ? (
-                      <th className="py-2.5 px-2.5 text-center whitespace-nowrap">Vai Trò</th>
+                      <th className="py-2.5 px-3 text-center whitespace-nowrap">Vai Trò</th>
                     ) : (
-                      <th className="py-2.5 px-2.5 whitespace-nowrap">Bên Mua / Bán</th>
+                      <th className="py-2.5 px-3 min-w-[150px] whitespace-nowrap">Bên Mua / Bán</th>
                     )}
-                    <th className="py-2.5 px-2.5 whitespace-nowrap">Hàng Hóa</th>
-                    <th className="py-2.5 px-2.5 text-right whitespace-nowrap">Tổng (kg)</th>
-                    <th className="py-2.5 px-2.5 text-right whitespace-nowrap">Bì (kg)</th>
-                    <th className="py-2.5 px-2.5 text-right text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                    <th className="py-2.5 px-3 min-w-[120px] whitespace-nowrap">Hàng Hóa</th>
+                    <th className="py-2.5 px-3 text-right whitespace-nowrap">Tổng (kg)</th>
+                    <th className="py-2.5 px-3 text-right whitespace-nowrap">Bì (kg)</th>
+                    <th className="py-2.5 px-3 text-right text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
                       Hàng (kg)
                     </th>
-                    <th className="py-2.5 px-2.5 text-center whitespace-nowrap">Tiến Trình</th>
-                    <th className="py-2.5 px-2 text-center w-14 whitespace-nowrap">Xem</th>
+                    <th className="py-2.5 px-2.5 text-center w-[224px] min-w-[224px] whitespace-nowrap">Tiến Trình</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200/80 dark:divide-industrial-800">
                   {tickets.length === 0 ? (
                     <tr>
-                      <td colSpan={11} className="py-10 text-center text-slate-400 dark:text-slate-500">
+                      <td colSpan={10} className="py-10 text-center text-slate-400 dark:text-slate-500">
                         Chưa có phiếu cân nào phát sinh trong kỳ đã chọn.
                       </td>
                     </tr>
@@ -176,31 +177,31 @@ export const ReportDrilldownTicketsModal: React.FC<ReportDrilldownTicketsModalPr
                         title="Bấm để xem Chi tiết chuyến xe (5 bước)"
                         className="cursor-pointer divide-x divide-slate-200/80 dark:divide-industrial-800/75 hover:bg-amber-50/50 dark:hover:bg-industrial-800/60 transition-colors"
                       >
-                        <td className="py-2.5 px-2 text-center font-mono text-slate-500 whitespace-nowrap">
+                        <td className="py-2.5 px-2.5 text-center font-mono text-slate-500 whitespace-nowrap">
                           {idx + 1}
                         </td>
-                        <td className="py-2.5 px-2.5 font-mono font-bold text-amber-600 dark:text-amber-400 whitespace-nowrap">
+                        <td className="py-2.5 px-3 font-mono font-bold text-amber-600 dark:text-amber-400 whitespace-nowrap">
                           {it.soPhieu}
                         </td>
-                        <td className="py-2.5 px-2.5 font-mono text-[11px] text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                        <td className="py-2.5 px-3 font-mono text-[11px] text-slate-600 dark:text-slate-300 whitespace-nowrap">
                           {new Date(it.ngayGioCan).toLocaleDateString('vi-VN')}{' '}
                           {new Date(it.ngayGioCan).toLocaleTimeString('vi-VN', {
                             hour: '2-digit',
                             minute: '2-digit',
                           })}
                         </td>
-                        <td className="py-2.5 px-2.5 whitespace-nowrap">
+                        <td className="py-2.5 px-3 whitespace-nowrap">
                           <span className="inline-block font-mono font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-industrial-800 border border-slate-200 dark:border-industrial-700 text-industrial-900 dark:text-white">
                             {it.bienSoXe}
                           </span>
                         </td>
                         {highlightPartnerName ? (
-                          <td className="py-2.5 px-2.5 text-center whitespace-nowrap">
+                          <td className="py-2.5 px-3 text-center whitespace-nowrap">
                             {resolvePartnerRoleBadge(it)}
                           </td>
                         ) : (
                           <td
-                            className="py-2.5 px-2.5 max-w-[170px]"
+                            className="py-2.5 px-3 min-w-[150px] max-w-[260px]"
                             title={`Mua: ${it.buyer || it.khachHang || '---'} | Bán: ${it.seller || '---'}`}
                           >
                             <span className="block truncate font-medium text-industrial-900 dark:text-white">
@@ -213,22 +214,22 @@ export const ReportDrilldownTicketsModal: React.FC<ReportDrilldownTicketsModalPr
                             )}
                           </td>
                         )}
-                        <td className="py-2.5 px-2.5 max-w-[140px]" title={it.hangHoa}>
+                        <td className="py-2.5 px-3 min-w-[120px] max-w-[210px]" title={it.hangHoa}>
                           <span className="block truncate text-slate-700 dark:text-slate-300">
                             {it.hangHoa}
                           </span>
                         </td>
-                        <td className="py-2.5 px-2.5 text-right font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                        <td className="py-2.5 px-3 text-right font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
                           {formatWeightKg(it.khoiLuongGross, false)}
                         </td>
-                        <td className="py-2.5 px-2.5 text-right font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                        <td className="py-2.5 px-3 text-right font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
                           {formatWeightKg(it.khoiLuongTare, false)}
                         </td>
-                        <td className="py-2.5 px-2.5 text-right font-mono font-black text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                        <td className="py-2.5 px-3 text-right font-mono font-black text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
                           {formatWeightKg(it.khoiLuongNet, false)}
                         </td>
                         <td
-                          className="py-2 px-2 text-center whitespace-nowrap"
+                          className="py-2 px-2.5 text-center w-[224px] min-w-[224px] whitespace-nowrap"
                           onClick={(e) => e.stopPropagation()}
                         >
                           <TripTimelineStepper
@@ -242,19 +243,6 @@ export const ReportDrilldownTicketsModal: React.FC<ReportDrilldownTicketsModalPr
                             }
                           />
                         </td>
-                        <td className="py-2.5 px-2 text-center whitespace-nowrap">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleOpenTripDetail(it);
-                            }}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-amber-50 dark:hover:bg-industrial-800 transition"
-                            title="Xem chi tiết 5 bước & phiếu cân"
-                          >
-                            <Eye className="w-4 h-4" />
-                          </button>
-                        </td>
                       </tr>
                     ))
                   )}
@@ -263,7 +251,7 @@ export const ReportDrilldownTicketsModal: React.FC<ReportDrilldownTicketsModalPr
             </div>
           </div>
 
-          <div className="flex justify-end pt-1">
+          <div className="shrink-0 flex justify-end pt-1">
             <button
               type="button"
               onClick={onClose}

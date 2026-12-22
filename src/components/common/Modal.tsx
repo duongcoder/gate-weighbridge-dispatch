@@ -7,7 +7,9 @@ interface ModalProps {
   title: React.ReactNode;
   subtitle?: string;
   children: React.ReactNode;
-  maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '4xl' | 'full';
+  maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '4xl' | 'full' | 'wide';
+  backdropClassName?: string;
+  bodyClassName?: string;
   headerAction?: React.ReactNode;
 }
 
@@ -18,6 +20,8 @@ export const Modal: React.FC<ModalProps> = ({
   subtitle,
   children,
   maxWidth = 'lg',
+  backdropClassName,
+  bodyClassName,
   headerAction,
 }) => {
   useEffect(() => {
@@ -39,23 +43,30 @@ export const Modal: React.FC<ModalProps> = ({
   if (!isOpen) return null;
 
   const maxWidthClass = {
-    sm: 'max-w-sm',
-    md: 'max-w-md',
-    lg: 'max-w-lg',
-    xl: 'max-w-xl',
-    '2xl': 'max-w-2xl',
-    '4xl': 'max-w-4xl',
-    full: 'max-w-6xl',
+    sm: 'w-full max-w-sm',
+    md: 'w-full max-w-md',
+    lg: 'w-full max-w-lg',
+    xl: 'w-full max-w-xl',
+    '2xl': 'w-full max-w-2xl',
+    '4xl': 'w-full max-w-4xl',
+    full: 'w-full max-w-6xl',
+    wide: 'w-[96vw] max-w-[1400px]',
   }[maxWidth];
 
+  const resolvedBackdropClass =
+    backdropClassName ?? 'p-0 sm:p-4';
+
+  const resolvedBodyClass =
+    bodyClassName ?? 'p-5 sm:p-7 overflow-y-auto flex-1 text-industrial-800 dark:text-industrial-200';
+
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+    <div className={`fixed inset-0 z-50 flex items-end sm:items-center justify-center ${resolvedBackdropClass} overflow-y-auto bg-black/60 backdrop-blur-sm animate-in fade-in duration-200`}>
       <div
-        className={`w-full ${maxWidthClass} bg-white dark:bg-industrial-900 border border-slate-200 dark:border-industrial-700 rounded-t-2xl sm:rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh] sm:max-h-[90vh] transition-all transform scale-100`}
+        className={`${maxWidthClass} bg-white dark:bg-industrial-900 border border-slate-200 dark:border-industrial-700 rounded-t-2xl sm:rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh] sm:max-h-[90vh] transition-all transform scale-100`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="flex items-center justify-between px-5 py-4 sm:px-7 sm:py-5 border-b border-slate-200 dark:border-industrial-800 bg-slate-50 dark:bg-industrial-950/70">
+        <div className="shrink-0 flex items-center justify-between px-5 py-4 sm:px-7 sm:py-5 border-b border-slate-200 dark:border-industrial-800 bg-slate-50 dark:bg-industrial-950/70">
           <div>
             <div className="text-lg sm:text-xl font-bold text-industrial-900 dark:text-industrial-100 flex items-center gap-3">
               {title}
@@ -80,7 +91,7 @@ export const Modal: React.FC<ModalProps> = ({
         </div>
 
         {/* Modal Body */}
-        <div className="p-5 sm:p-7 overflow-y-auto flex-1 text-industrial-800 dark:text-industrial-200">
+        <div className={resolvedBodyClass}>
           {children}
         </div>
       </div>
