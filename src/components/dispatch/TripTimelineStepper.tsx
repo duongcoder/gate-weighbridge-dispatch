@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CheckpointCode, TripTimelineStep, OrderTrip, WarehouseScanLog } from '../../types';
+import { CheckpointCode, TripStepCode, TripTimelineStep, OrderTrip, WarehouseScanLog } from '../../types';
 import { buildDefaultTimeline } from '../../store/dispatchStore';
 import { formatDateTime } from '../../utils/formatters';
 import {
@@ -30,7 +30,7 @@ interface TripTimelineStepperProps {
   warehouseScanLogs?: WarehouseScanLog[];
   commandDepot?: string | null;
   onClickStep?: (e: React.MouseEvent) => void;
-  onOpenWarehouseLogs?: (focusStepCode: CheckpointCode) => void;
+  onOpenWarehouseLogs?: (focusStepCode: TripStepCode) => void;
 }
 
 interface HoveredTooltipState {
@@ -118,9 +118,9 @@ export const TripTimelineStepper: React.FC<TripTimelineStepperProps> = ({
   };
 
   const handleNodeClick = (e: React.MouseEvent, step: TripTimelineStep) => {
-    if (isCheckpointStep(step.stepCode) && onOpenWarehouseLogs) {
-      e.stopPropagation();
-      setTooltip(null);
+    e.stopPropagation();
+    setTooltip(null);
+    if (onOpenWarehouseLogs) {
       onOpenWarehouseLogs(step.stepCode);
       return;
     }
@@ -271,15 +271,13 @@ export const TripTimelineStepper: React.FC<TripTimelineStepperProps> = ({
             {tooltipStep.images && tooltipStep.images.length > 0 && (
               <div className="flex items-center gap-1.5 text-indigo-300 pt-0.5">
                 <Camera className="w-3.5 h-3.5 shrink-0" />
-                <span>Có {tooltipStep.images.length} ảnh chụp (Bấm biểu tượng 👁 để xem ảnh)</span>
+                <span>Có {tooltipStep.images.length} ảnh chụp (Bấm vào dòng để xem ảnh)</span>
               </div>
             )}
 
-            {tooltipIsCp && (
-              <div className="pt-1 border-t border-slate-700/80 text-[10px] text-amber-300 font-medium">
-                Click vào icon để xem &amp; ghi nhận lịch sử điểm kiểm soát
-              </div>
-            )}
+            <div className="pt-1 border-t border-slate-700/80 text-[10px] text-amber-300 font-medium">
+              Bấm vào biểu tượng để xem &amp; ghi nhận lịch sử điểm kiểm soát
+            </div>
           </div>,
           document.body
         )

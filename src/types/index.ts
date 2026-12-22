@@ -154,6 +154,11 @@ export interface OrderTrip {
   notes?: string;
   /** Tên kho chỉ định trên lệnh (dbo.command.NameDepot) */
   commandDepot?: string;
+  /** Thông tin dự phòng từ phiếu cân khi chưa gắn lệnh điều động */
+  material?: string;
+  buyer?: string;
+  seller?: string;
+  operationType?: string;
   /** Tiến trình 5 bước chuẩn từ dbo.Weighing + dbo.InOut + dbo.SetInput */
   timeline?: TripTimelineStep[];
   /** Toàn bộ danh sách các lần quét QR / thẻ tại 3 điểm kiểm soát (Kho, Cổng (Bảo vệ), Cảng) */

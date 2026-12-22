@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { OrderTrip, TripTimelineStep } from '../../types';
 import { useStore, buildDefaultTimeline } from '../../store/dispatchStore';
 import { Modal } from '../common/Modal';
-import { GateStepBadge } from '../common/Badge';
 import { formatWeight, formatDateTime } from '../../utils/formatters';
 import { buildImageViewUrl } from '../../services/reportApi';
 import {
@@ -103,7 +102,8 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
     : undefined;
   const vehicle = vehicles.find((v) => v.id === trip.vehicleId);
 
-  const isInbound = primaryCommand?.type === 'Nhập hàng';
+  const operationType = primaryCommand?.type || trip.operationType || '';
+  const isInbound = operationType.toLowerCase().includes('nhập') || operationType.toLowerCase().includes('nhap');
 
   const steps: TripTimelineStep[] =
     trip.timeline && trip.timeline.length === 5
@@ -112,6 +112,21 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
 
   const currentStep = steps.find((s) => s.status === 'CURRENT');
   const completedCount = steps.filter((s) => s.status === 'COMPLETED').length;
+  const tareWeighDone = steps.find((s) => s.stepCode === 'TARE_WEIGH')?.status === 'COMPLETED';
+  const grossWeighDone = steps.find((s) => s.stepCode === 'GROSS_WEIGH')?.status === 'COMPLETED';
+  const allFiveCompleted = completedCount === 5;
+  const isWeighedAwaitingCheckpoints = !allFiveCompleted && tareWeighDone && grossWeighDone;
+
+  const partnerFallback = [trip.buyer, trip.seller].filter(Boolean).join(' — ');
+  const customerDisplay = primaryCommand?.customer || partnerFallback || '---';
+  const materialDisplay = primaryCommand?.material || trip.material || '---';
+  const commandCodeDisplay = primaryCommand?.code || parentOrder?.code || '---';
+  const targetWeightDisplay = primaryCommand
+    ? formatWeight(primaryCommand.targetWeight)
+    : 'Phiếu cân lẻ (Không gắn lệnh)';
+  const deliveredWeightDisplay = primaryCommand
+    ? formatWeight(primaryCommand.completedWeight)
+    : formatWeight(trip.netWeight);
 
   const handleDetach = () => {
     if (window.confirm(`Xác nhận tách xe ${trip.plateNumber} ra khỏi lệnh điều phối ${parentOrder?.code}?`)) {
@@ -157,11 +172,26 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-white dark:bg-industrial-900 border border-slate-200 dark:border-industrial-700 text-slate-700 dark:text-slate-300">
                 {completedCount}/5 bước{currentStep ? ` · Đang: ${currentStep.label}` : ''}
               </span>
-              <GateStepBadge step={trip.step} />
+              {allFiveCompleted ? (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 dark:bg-emerald-950/80 dark:text-emerald-300 dark:border-emerald-700">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                  Hoàn tất chuyến
+                </span>
+              ) : isWeighedAwaitingCheckpoints ? (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-sky-100 text-sky-800 border border-sky-300 dark:bg-sky-950/80 dark:text-sky-300 dark:border-sky-700">
+                  <span className="w-2 h-2 rounded-full bg-sky-500" />
+                  Đã cân • Chờ điểm kiểm soát
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300 dark:bg-amber-950/80 dark:text-amber-300 dark:border-amber-700">
+                  <span className="w-2 h-2 rounded-full bg-amber-500" />
+                  Đang thực hiện ({completedCount}/5 bước)
+                </span>
+              )}
             </div>
           </div>
 
@@ -197,31 +227,31 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
                 <FileText className="w-4 h-4 text-amber-500" />
                 Hàng Hóa & Khách Hàng
               </h4>
-              <div className="flex justify-between py-0.5">
-                <span className="text-slate-500">Mã Lệnh Điều Động:</span>
-                <span className="font-mono font-bold text-amber-600">{primaryCommand?.code || parentOrder?.code}</span>
+              <div className="flex justify-between py-0.5 gap-2">
+                <span className="text-slate-500 shrink-0">Mã Lệnh Điều Động:</span>
+                <span className="font-mono font-bold text-amber-600 text-right">{commandCodeDisplay}</span>
               </div>
-              <div className="flex justify-between py-0.5">
-                <span className="text-slate-500">Nghiệp vụ:</span>
+              <div className="flex justify-between py-0.5 gap-2">
+                <span className="text-slate-500 shrink-0">Nghiệp vụ:</span>
                 <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 dark:bg-industrial-800 text-slate-800 dark:text-slate-200">
-                  {primaryCommand?.type || 'Vận chuyển'}
+                  {operationType || 'Vận chuyển'}
                 </span>
               </div>
-              <div className="flex justify-between py-0.5">
-                <span className="text-slate-500">Mặt hàng:</span>
-                <span className="font-bold text-industrial-900 dark:text-white text-right">{primaryCommand?.material || '---'}</span>
+              <div className="flex justify-between py-0.5 gap-2">
+                <span className="text-slate-500 shrink-0">Mặt hàng:</span>
+                <span className="font-bold text-industrial-900 dark:text-white text-right">{materialDisplay}</span>
               </div>
-              <div className="flex justify-between py-0.5">
-                <span className="text-slate-500">Chủ hàng / Khách hàng:</span>
-                <span className="font-medium text-right">{primaryCommand?.customer || '---'}</span>
+              <div className="flex justify-between py-0.5 gap-2">
+                <span className="text-slate-500 shrink-0">Chủ hàng / Khách hàng:</span>
+                <span className="font-medium text-right">{customerDisplay}</span>
               </div>
-              <div className="flex justify-between py-0.5">
-                <span className="text-slate-500">Kế hoạch lệnh:</span>
-                <span className="font-mono font-bold">{formatWeight(primaryCommand?.targetWeight)}</span>
+              <div className="flex justify-between py-0.5 gap-2">
+                <span className="text-slate-500 shrink-0">Kế hoạch lệnh:</span>
+                <span className="font-mono font-bold text-right">{targetWeightDisplay}</span>
               </div>
-              <div className="flex justify-between py-0.5">
-                <span className="text-slate-500">Đã giao lũy kế:</span>
-                <span className="font-mono font-bold text-emerald-600">{formatWeight(primaryCommand?.completedWeight)}</span>
+              <div className="flex justify-between py-0.5 gap-2">
+                <span className="text-slate-500 shrink-0">Đã giao lũy kế:</span>
+                <span className="font-mono font-bold text-emerald-600 text-right">{deliveredWeightDisplay}</span>
               </div>
             </div>
           </div>
@@ -544,7 +574,7 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
           {/* Action Buttons Toolbar */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200 dark:border-industrial-800">
             <div className="flex items-center gap-2">
-              {trip.step !== 'COMPLETED' && (
+              {trip.orderId && !allFiveCompleted && (
                 <button
                   type="button"
                   onClick={handleDetach}

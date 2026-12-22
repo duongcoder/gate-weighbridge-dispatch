@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { CheckpointCode, OrderTrip, WarehouseScanLog } from '../../types';
+import { CheckpointCode, OrderTrip, TripStepCode, TripTimelineStep, WarehouseScanLog } from '../../types';
 import { useStore } from '../../store/dispatchStore';
 import { orderApi } from '../../services/orderApi';
 import { Modal } from '../common/Modal';
@@ -30,6 +30,8 @@ export interface WarehouseScanHistoryContext {
   material?: string;
   weighTicketNo?: string;
   commandDepot?: string | null;
+  partnerLabel?: string | null;
+  steps?: TripTimelineStep[];
   warehouseScanLogs?: WarehouseScanLog[];
 }
 
@@ -38,7 +40,7 @@ interface WarehouseScanHistoryModalProps {
   onClose: () => void;
   trip?: OrderTrip | null;
   context?: WarehouseScanHistoryContext | null;
-  focusStepCode?: CheckpointCode | null;
+  focusStepCode?: TripStepCode | null;
   onScanRecorded?: () => void;
 }
 
@@ -63,6 +65,35 @@ const CHECKPOINT_OPTIONS: { code: CheckpointCode; label: string; icon: React.FC<
   },
 ];
 
+function resolveNextIncompleteCheckpoint(
+  steps?: TripTimelineStep[],
+  logs?: WarehouseScanLog[]
+): CheckpointCode {
+  const ordered: CheckpointCode[] = ['KHO', 'CONG_BAO_VE', 'CANG'];
+  if (steps && steps.length === 5) {
+    for (const cp of ordered) {
+      const s = steps.find((item) => item.stepCode === cp);
+      if (s && s.status !== 'COMPLETED') return cp;
+    }
+    return 'KHO';
+  }
+  const doneCodes = new Set((logs ?? []).map((l) => resolveCheckpointCode(l)));
+  for (const cp of ordered) {
+    if (!doneCodes.has(cp)) return cp;
+  }
+  return 'KHO';
+}
+
+function getInitialSelectedCheckpoint(
+  focusStepCode?: TripStepCode | null,
+  steps?: TripTimelineStep[],
+  logs?: WarehouseScanLog[]
+): CheckpointCode {
+  if (focusStepCode === 'KHO' || focusStepCode === 'CONG_BAO_VE' || focusStepCode === 'CANG') {
+    return focusStepCode;
+  }
+  return resolveNextIncompleteCheckpoint(steps, logs);
+}
 function resolveCheckpointCode(log: WarehouseScanLog): CheckpointCode {
   if (log.checkpointCode === 'CONG_BAO_VE' || log.direction === 'CONG_BAO_VE') return 'CONG_BAO_VE';
   if (log.checkpointCode === 'CANG' || log.direction === 'CANG') return 'CANG';
@@ -135,21 +166,32 @@ export const WarehouseScanHistoryModal: React.FC<WarehouseScanHistoryModalProps>
     const primaryCommand = parentOrder?.commandIds.length
       ? commands.find((c) => c.id === parentOrder.commandIds[0])
       : undefined;
+    const partnerLabel =
+      [primaryCommand?.customer, trip.buyer, trip.seller]
+        .filter((v, idx, arr) => Boolean(v) && arr.indexOf(v) === idx)
+        .join(' — ') || undefined;
     return {
       plateNumber: trip.plateNumber,
       driverName: trip.driverName,
       commandCode: primaryCommand?.code || parentOrder?.code,
-      material: primaryCommand?.material,
+      material: primaryCommand?.material || trip.material,
       weighTicketNo: trip.weighTicketNo,
       commandDepot: trip.commandDepot,
+      partnerLabel,
+      steps: trip.timeline,
       warehouseScanLogs: trip.warehouseScanLogs,
     };
   }, [context, trip, orders, commands]);
 
-  const modalKey = `${isOpen}-${focusStepCode || 'KHO'}-${resolved?.weighTicketNo || ''}-${resolved?.plateNumber || ''}`;
+  const initialCp = getInitialSelectedCheckpoint(
+    focusStepCode,
+    resolved?.steps,
+    resolved?.warehouseScanLogs
+  );
+  const modalKey = `${isOpen}-${focusStepCode || 'ALL'}-${resolved?.weighTicketNo || ''}-${resolved?.plateNumber || ''}`;
   const [prevModalKey, setPrevModalKey] = useState<string>(modalKey);
   const [filterCp, setFilterCp] = useState<'ALL' | CheckpointCode>('ALL');
-  const [selectedCp, setSelectedCp] = useState<CheckpointCode>(focusStepCode || 'KHO');
+  const [selectedCp, setSelectedCp] = useState<CheckpointCode>(initialCp);
   const [scanNote, setScanNote] = useState<string>('');
   const [isValidFlag, setIsValidFlag] = useState<boolean>(true);
   const [submitting, setSubmitting] = useState<boolean>(false);
@@ -159,7 +201,7 @@ export const WarehouseScanHistoryModal: React.FC<WarehouseScanHistoryModalProps>
   if (prevModalKey !== modalKey) {
     setPrevModalKey(modalKey);
     if (isOpen) {
-      setSelectedCp(focusStepCode || 'KHO');
+      setSelectedCp(initialCp);
       setFilterCp('ALL');
       setScanNote('');
       setIsValidFlag(true);
@@ -187,11 +229,16 @@ export const WarehouseScanHistoryModal: React.FC<WarehouseScanHistoryModalProps>
   const expectedDepot =
     resolved.commandDepot ||
     allLogs.find((l) => l.expectedWarehouseName && resolveCheckpointCode(l) === 'KHO')?.expectedWarehouseName ||
-    'Chưa chỉ định kho trên lệnh';
+    resolved.partnerLabel ||
+    'Phiếu cân lẻ';
 
   const focusLabel =
-    focusStepCode === 'KHO'
+    focusStepCode === 'TARE_WEIGH'
+      ? 'Bước 1: Cân bì'
+      : focusStepCode === 'KHO'
       ? 'Bước 2: Kho'
+      : focusStepCode === 'GROSS_WEIGH'
+      ? 'Bước 3: Cân tổng'
       : focusStepCode === 'CONG_BAO_VE'
       ? 'Bước 4: Cổng (Bảo vệ)'
       : focusStepCode === 'CANG'
@@ -267,9 +314,9 @@ export const WarehouseScanHistoryModal: React.FC<WarehouseScanHistoryModalProps>
           <div>
             <span className="text-slate-400 flex items-center gap-1">
               <MapPin className="w-3.5 h-3.5 text-sky-500" />
-              Kho chỉ định theo lệnh
+              Đối tác / Kho chỉ định
             </span>
-            <div className="mt-1 font-bold text-industrial-900 dark:text-white">
+            <div className="mt-1 font-bold text-industrial-900 dark:text-white truncate" title={expectedDepot}>
               {expectedDepot}
             </div>
           </div>

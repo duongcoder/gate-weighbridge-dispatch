@@ -11,7 +11,7 @@ import {
   WarehouseScanHistoryModal,
 } from '../dispatch/WarehouseScanHistoryModal';
 import { useStore } from '../../store/dispatchStore';
-import { CheckpointCode, OrderTrip } from '../../types';
+import { OrderTrip, TripStepCode } from '../../types';
 import { buildReportFallbackSteps, mapReportItemToOrderTrip } from './reportUtils';
 
 interface ReportDrilldownTicketsModalProps {
@@ -40,7 +40,7 @@ export const ReportDrilldownTicketsModal: React.FC<ReportDrilldownTicketsModalPr
   const [ticketPrintTrip, setTicketPrintTrip] = useState<OrderTrip | null>(null);
   const [warehouseLogsState, setWarehouseLogsState] = useState<{
     item: WeighingReportItem;
-    focusStepCode: CheckpointCode;
+    focusStepCode: TripStepCode;
   } | null>(null);
 
   const totalNetKg = useMemo(
@@ -51,12 +51,17 @@ export const ReportDrilldownTicketsModal: React.FC<ReportDrilldownTicketsModalPr
   const warehouseModalContext = useMemo<WarehouseScanHistoryContext | null>(() => {
     if (!warehouseLogsState) return null;
     const item = warehouseLogsState.item;
+    const partnerLabel = [item.buyer || item.khachHang, item.seller]
+      .filter((v, idx, arr) => Boolean(v) && arr.indexOf(v) === idx)
+      .join(' — ');
     return {
       plateNumber: item.bienSoXe,
       driverName: item.driverName?.trim() || item.laiXe,
       material: item.hangHoa,
       weighTicketNo: item.soPhieu,
       commandDepot: item.commandDepot,
+      partnerLabel: partnerLabel || undefined,
+      steps: item.steps && item.steps.length === 5 ? item.steps : buildReportFallbackSteps(item),
       warehouseScanLogs: item.warehouseScanLogs,
     };
   }, [warehouseLogsState]);

@@ -15,7 +15,6 @@ import {
   Filter, 
   Calendar, 
   FileSpreadsheet, 
-  Eye, 
   RefreshCw, 
   ChevronLeft, 
   ChevronRight, 
@@ -25,7 +24,7 @@ import {
   FolderTree,
 } from 'lucide-react';
 import { formatWeightKg } from '../../utils/formatters';
-import { CheckpointCode } from '../../types';
+import { TripStepCode } from '../../types';
 import { useStore } from '../../store/dispatchStore';
 import { ReportTicketDetailModal } from './ReportTicketDetailModal';
 import { TripTimelineStepper } from '../dispatch/TripTimelineStepper';
@@ -94,18 +93,18 @@ export const ReportsView: React.FC = () => {
     items: [],
   });
 
-  // Selected item for Detail + Images Modal
+  // Selected item for Detail + Images Modal (bấm trực tiếp vào hàng)
   const [selectedTicket, setSelectedTicket] = useState<WeighingReportItem | null>(null);
 
   const liveSelectedTicket = selectedTicket
     ? summary.items.find((x) => x.soPhieu === selectedTicket.soPhieu) || selectedTicket
     : null;
 
-  // Selected item for Checkpoint QR Scan History Modal
+  // Selected item for Checkpoint QR Scan History Modal (bấm bất kỳ icon nào trong 5 bước)
   const [warehouseLogsState, setWarehouseLogsState] = useState<{
     soPhieu: string;
     fallbackItem: WeighingReportItem;
-    focusStepCode: CheckpointCode;
+    focusStepCode: TripStepCode;
   } | null>(null);
 
   const liveWarehouseItem = warehouseLogsState
@@ -114,12 +113,20 @@ export const ReportsView: React.FC = () => {
 
   const warehouseModalContext = useMemo<WarehouseScanHistoryContext | null>(() => {
     if (!liveWarehouseItem) return null;
+    const partnerLabel = [liveWarehouseItem.buyer || liveWarehouseItem.khachHang, liveWarehouseItem.seller]
+      .filter((v, idx, arr) => Boolean(v) && arr.indexOf(v) === idx)
+      .join(' — ');
     return {
       plateNumber: liveWarehouseItem.bienSoXe,
       driverName: liveWarehouseItem.driverName?.trim() || liveWarehouseItem.laiXe,
       material: liveWarehouseItem.hangHoa,
       weighTicketNo: liveWarehouseItem.soPhieu,
       commandDepot: liveWarehouseItem.commandDepot,
+      partnerLabel: partnerLabel || undefined,
+      steps:
+        liveWarehouseItem.steps && liveWarehouseItem.steps.length === 5
+          ? liveWarehouseItem.steps
+          : buildReportFallbackSteps(liveWarehouseItem),
       warehouseScanLogs: liveWarehouseItem.warehouseScanLogs,
     };
   }, [liveWarehouseItem]);
@@ -813,7 +820,6 @@ export const ReportsView: React.FC = () => {
                 <th className="py-2.5 px-2.5 min-w-[66px] text-right whitespace-nowrap">Bì</th>
                 <th className="py-2.5 px-2.5 min-w-[76px] text-right text-emerald-600 dark:text-emerald-400 whitespace-nowrap">Hàng</th>
                 <th className="py-2.5 px-2.5 min-w-[90px] whitespace-nowrap">Cân Viên</th>
-                <th className="py-2.5 px-2 text-center w-14 min-w-[56px] whitespace-nowrap print:hidden">Thao Tác</th>
                 <th className="py-2.5 px-2.5 text-center w-[232px] min-w-[232px] whitespace-nowrap sticky right-0 z-20 bg-slate-50 dark:bg-industrial-950 border-l border-slate-200 dark:border-industrial-800 print:hidden">
                   Tiến Trình
                 </th>
@@ -822,7 +828,7 @@ export const ReportsView: React.FC = () => {
             <tbody className="divide-y divide-slate-100 dark:divide-industrial-800/80">
               {summary.items.length === 0 ? (
                 <tr>
-                  <td colSpan={14} className="py-12 text-center text-slate-400">
+                  <td colSpan={13} className="py-12 text-center text-slate-400">
                     <FileText className="w-8 h-8 mx-auto mb-2 text-slate-300 dark:text-industrial-700" />
                     Không tìm thấy dữ liệu cân nào trong khoảng thời gian đã chọn.
                   </td>
@@ -831,7 +837,9 @@ export const ReportsView: React.FC = () => {
                 summary.items.map((it, idx) => (
                   <tr
                     key={it.soPhieu}
-                    className="group hover:bg-slate-50/80 dark:hover:bg-industrial-800/50 transition-colors"
+                    onClick={() => setSelectedTicket(it)}
+                    title="Bấm vào dòng để xem chi tiết phiếu cân"
+                    className="group cursor-pointer hover:bg-emerald-50/50 dark:hover:bg-industrial-800/70 transition-colors"
                   >
                     <td className="py-2.5 px-2 align-middle text-center font-mono text-slate-400 whitespace-nowrap">
                       {idx + 1 + (pageIndex - 1) * pageSize}
@@ -881,19 +889,7 @@ export const ReportsView: React.FC = () => {
                         {it.nguoiCan}
                       </span>
                     </td>
-                    <td className="py-2.5 px-2 align-middle text-center w-14 whitespace-nowrap print:hidden">
-                      <div className="flex items-center justify-center">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedTicket(it)}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-amber-50 dark:hover:bg-industrial-800 transition"
-                          title="Xem chi tiết & hình ảnh phiếu cân"
-                        >
-                          <Eye className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </td>
-                    <td className="py-2 px-2.5 align-middle w-[232px] min-w-[232px] text-center whitespace-nowrap sticky right-0 z-10 bg-white dark:bg-industrial-900 group-hover:bg-slate-50 dark:group-hover:bg-industrial-800 border-l border-slate-200 dark:border-industrial-800 transition-colors print:hidden">
+                    <td className="py-2 px-2.5 align-middle w-[232px] min-w-[232px] text-center whitespace-nowrap sticky right-0 z-10 bg-white dark:bg-industrial-900 group-hover:bg-emerald-50/80 dark:group-hover:bg-industrial-800 border-l border-slate-200 dark:border-industrial-800 transition-colors print:hidden">
                       <TripTimelineStepper
                         steps={it.steps && it.steps.length === 5 ? it.steps : buildReportFallbackSteps(it)}
                         warehouseScanLogs={it.warehouseScanLogs}
@@ -968,14 +964,16 @@ export const ReportsView: React.FC = () => {
       />
 
       {/* =========================================================================
-          5. WAREHOUSE QR SCAN HISTORY MODAL (Lịch sử quét QR vào/ra kho)
+          5. CHECKPOINT QR SCAN HISTORY MODAL (Bấm bất kỳ icon nào trong 5 bước)
           ========================================================================= */}
       <WarehouseScanHistoryModal
         isOpen={!!warehouseLogsState}
         onClose={() => setWarehouseLogsState(null)}
         context={warehouseModalContext}
         focusStepCode={warehouseLogsState?.focusStepCode}
-        onScanRecorded={() => setFilterTick((t) => t + 1)}
+        onScanRecorded={() => {
+          void fetchReport(true);
+        }}
       />
     </div>
   );

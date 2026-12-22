@@ -128,10 +128,25 @@ export function mapReportItemToOrderTrip(item: WeighingReportItem, existingTrips
   const matched = existingTrips.find(
     (t) => (t.weighTicketNo || '').trim().toUpperCase() === item.soPhieu.trim().toUpperCase()
   );
+  const resolvedSteps = item.steps && item.steps.length === 5 ? item.steps : buildReportFallbackSteps(item);
+  const completedCount = resolvedSteps.filter((s) => s.status === 'COMPLETED').length;
+  const fallbackStep: OrderTrip['step'] =
+    completedCount === 5
+      ? 'COMPLETED'
+      : item.khoiLuongTare > 0 || item.khoiLuongNet > 0
+      ? 'SCALE_2'
+      : item.khoiLuongGross > 0
+      ? 'SCALE_1'
+      : 'GATE_IN';
+
   if (matched) {
     return {
       ...matched,
-      timeline: matched.timeline?.length === 5 ? matched.timeline : item.steps || buildReportFallbackSteps(item),
+      material: matched.material || item.hangHoa || undefined,
+      buyer: matched.buyer || item.buyer || item.khachHang || undefined,
+      seller: matched.seller || item.seller || undefined,
+      operationType: matched.operationType || item.nghiepVu || undefined,
+      timeline: matched.timeline?.length === 5 ? matched.timeline : resolvedSteps,
       warehouseScanLogs: matched.warehouseScanLogs ?? item.warehouseScanLogs,
       commandDepot: matched.commandDepot ?? item.commandDepot ?? undefined,
     };
@@ -147,16 +162,20 @@ export function mapReportItemToOrderTrip(item: WeighingReportItem, existingTrips
     driverName: item.driverName?.trim() || item.laiXe || 'Tài xế vãng lai',
     driverPhone: item.driverPhone || undefined,
     transportCompany: item.buyer || item.seller || item.khachHang || '---',
-    step: 'COMPLETED',
+    material: item.hangHoa || undefined,
+    buyer: item.buyer || item.khachHang || undefined,
+    seller: item.seller || undefined,
+    operationType: item.nghiepVu || undefined,
+    step: fallbackStep,
     firstWeight: item.khoiLuongGross,
     secondWeight: item.khoiLuongTare,
     netWeight: item.khoiLuongNet,
     firstWeightTime: item.dateTime1 || item.ngayGioCan,
     secondWeightTime: item.dateTime2 || item.ngayGioCan,
-    completedTime: item.dateTime2 || item.ngayGioCan,
+    completedTime: completedCount === 5 ? item.dateTime2 || item.ngayGioCan : undefined,
     scaleOperator: item.nguoiCan,
     commandDepot: item.commandDepot ?? undefined,
-    timeline: item.steps && item.steps.length === 5 ? item.steps : buildReportFallbackSteps(item),
+    timeline: resolvedSteps,
     warehouseScanLogs: item.warehouseScanLogs,
   };
 }
