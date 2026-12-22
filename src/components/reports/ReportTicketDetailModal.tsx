@@ -32,7 +32,7 @@ function collectStepImages(ticket: WeighingReportItem | null): WeighingImageItem
 
   for (const step of ticket.steps) {
     const inferredRound: 1 | 2 | undefined =
-      step.stepCode === 'WEIGH_1' ? 1 : step.stepCode === 'WEIGH_2' ? 2 : undefined;
+      step.stepCode === 'TARE_WEIGH' ? 1 : step.stepCode === 'GROSS_WEIGH' ? 2 : undefined;
 
     for (const img of step.imageItems ?? []) {
       const path = img.path?.trim();

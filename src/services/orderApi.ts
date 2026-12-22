@@ -39,15 +39,17 @@ export interface BackendOrderItem {
   commandWeighedTons?: number;
   /** Nhãn trạng thái tương ứng (đồng bộ với tab Quản Lý Lệnh) */
   commandStatusText?: string;
-  /** Tiến trình 4 bước của từng lượt xe */
+  /** Tiến trình 5 bước của từng lượt xe */
   steps?: BackendOrderStepItem[];
-  /** Danh sách lịch sử quét QR vào/ra kho */
+  /** Danh sách lịch sử quét QR / thẻ tại 3 điểm kiểm soát (Kho, Cổng (Bảo vệ), Cảng) */
   warehouseScanLogs?: BackendWarehouseScanLogItem[];
 }
 
 export interface BackendWarehouseScanLogItem {
   inOutId: number;
   direction: string;
+  checkpointCode?: string;
+  checkpointLabel?: string;
   readerId?: number;
   warehouseName: string;
   expectedWarehouseName?: string;
@@ -57,6 +59,18 @@ export interface BackendWarehouseScanLogItem {
   rawFlag?: string;
   isValid?: boolean | null;
   note?: string;
+  confirmedBy?: string;
+}
+
+export interface CheckpointScanPayload {
+  ticketNo?: string;
+  plate?: string;
+  checkpointCode: 'KHO' | 'CONG_BAO_VE' | 'CANG';
+  isValid?: boolean;
+  scanTime?: string;
+  idInput?: number;
+  note?: string;
+  confirmedBy?: string;
 }
 
 export interface BackendOrderStepImageItem {
@@ -66,7 +80,7 @@ export interface BackendOrderStepImageItem {
 }
 
 export interface BackendOrderStepItem {
-  stepCode: 'WEIGH_1' | 'WAREHOUSE_IN' | 'WAREHOUSE_OUT' | 'WEIGH_2';
+  stepCode: 'TARE_WEIGH' | 'KHO' | 'GROSS_WEIGH' | 'CONG_BAO_VE' | 'CANG';
   stepNumber: number;
   label: string;
   status: 'COMPLETED' | 'CURRENT' | 'PENDING';
@@ -76,6 +90,7 @@ export interface BackendOrderStepItem {
   ticketNo?: string;
   inOutId?: number;
   note?: string;
+  confirmedBy?: string;
   isWarehouseValid?: boolean | null;
   hasWrongWarehouseScan?: boolean;
   scanCount?: number;
@@ -196,6 +211,16 @@ export const orderApi = {
       '/orders/complete-vehicle',
       { cardId, licensePlate, gateId },
     );
+    return res.data;
+  },
+
+  async getCheckpointScans(params: { ticketNo?: string; plate?: string }): Promise<BackendWarehouseScanLogItem[]> {
+    const res = await api.get<BackendWarehouseScanLogItem[]>('/orders/checkpoints', { params });
+    return res.data;
+  },
+
+  async recordCheckpointScan(data: CheckpointScanPayload): Promise<BackendWarehouseScanLogItem> {
+    const res = await api.post<BackendWarehouseScanLogItem>('/orders/checkpoints/scan', data);
     return res.data;
   },
 };

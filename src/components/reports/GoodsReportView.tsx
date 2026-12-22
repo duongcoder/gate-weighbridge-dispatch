@@ -435,7 +435,7 @@ export const GoodsReportView: React.FC = () => {
         isOpen={Boolean(liveSelectedRow)}
         onClose={() => setSelectedRow(null)}
         title={`Chi Tiết Phiếu Cân: ${liveSelectedRow?.tenHangHoa || ''}`}
-        subtitle={`Kỳ báo cáo: ${tuNgay} đến ${denNgay} | Bấm vào từng phiếu để xem Tiến trình 4 bước`}
+        subtitle={`Kỳ báo cáo: ${tuNgay} đến ${denNgay} | Bấm vào từng phiếu để xem Tiến trình 5 bước`}
         tickets={liveSelectedRow?.tickets || []}
       />
     </div>

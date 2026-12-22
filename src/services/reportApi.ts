@@ -37,7 +37,7 @@ export interface WeighingReportItem {
   dateTime1?: string | null;
   dateTime2?: string | null;
   images?: WeighingImageItem[];
-  // Tiến trình 4 bước & kiểm soát đúng/nhầm kho (từ dbo.Weighing + dbo.InOut + dbo.SetInput)
+  // Tiến trình 5 bước & kiểm soát điểm kiểm soát (từ dbo.Weighing + dbo.InOut + dbo.SetInput)
   commandDepot?: string | null;
   steps?: TripTimelineStep[];
   warehouseScanLogs?: WarehouseScanLog[];

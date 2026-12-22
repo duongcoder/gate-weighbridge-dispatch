@@ -79,9 +79,9 @@ export function normalizeTextKey(text?: string | null): string {
 }
 
 export function buildReportFallbackSteps(item: WeighingReportItem): TripTimelineStep[] {
-  const hasWeigh1 = item.khoiLuongGross > 0;
-  const hasWeigh2 = item.khoiLuongTare > 0 || item.khoiLuongNet > 0;
-  const completed = [hasWeigh1, false, false, hasWeigh2];
+  const hasTareWeigh = item.khoiLuongGross > 0;
+  const hasGrossWeigh = item.khoiLuongTare > 0 || item.khoiLuongNet > 0;
+  const completed = [hasTareWeigh, false, hasGrossWeigh, false, false];
   let highestIdx = -1;
   for (let i = completed.length - 1; i >= 0; i--) {
     if (completed[i]) {
@@ -89,35 +89,38 @@ export function buildReportFallbackSteps(item: WeighingReportItem): TripTimeline
       break;
     }
   }
-  const currentIdx = !hasWeigh2 && highestIdx < 3 ? highestIdx + 1 : -1;
+  const currentIdx = !hasGrossWeigh && highestIdx < 4 ? highestIdx + 1 : -1;
   const statusOf = (idx: number): TripTimelineStep['status'] =>
     completed[idx] ? 'COMPLETED' : idx === currentIdx ? 'CURRENT' : 'PENDING';
 
   return [
     {
-      stepCode: 'WEIGH_1',
+      stepCode: 'TARE_WEIGH',
       stepNumber: 1,
-      label: 'Vào cổng & Cân lần 1',
+      label: 'Cân bì',
       status: statusOf(0),
-      timestamp: item.ngayGioCan,
-      locationOrReaderName: hasWeigh1 ? 'Bàn cân điện tử' : undefined,
-      valueText: hasWeigh1 ? formatWeightKg(item.khoiLuongGross) : undefined,
+      timestamp: item.dateTime1 || item.ngayGioCan,
+      locationOrReaderName: hasTareWeigh ? 'Bàn cân điện tử' : undefined,
+      valueText: hasTareWeigh ? formatWeightKg(item.khoiLuongGross) : undefined,
       ticketNo: item.soPhieu,
+      confirmedBy: item.nguoiCan || undefined,
     },
-    { stepCode: 'WAREHOUSE_IN', stepNumber: 2, label: 'Vào kho', status: statusOf(1), ticketNo: item.soPhieu },
-    { stepCode: 'WAREHOUSE_OUT', stepNumber: 3, label: 'Ra kho', status: statusOf(2), ticketNo: item.soPhieu },
+    { stepCode: 'KHO', stepNumber: 2, label: 'Kho', status: statusOf(1), ticketNo: item.soPhieu },
     {
-      stepCode: 'WEIGH_2',
-      stepNumber: 4,
-      label: 'Cân lần 2 & Ra cổng',
-      status: statusOf(3),
-      timestamp: hasWeigh2 ? item.ngayGioCan : undefined,
-      locationOrReaderName: hasWeigh2 ? 'Bàn cân điện tử' : undefined,
-      valueText: hasWeigh2
+      stepCode: 'GROSS_WEIGH',
+      stepNumber: 3,
+      label: 'Cân tổng',
+      status: statusOf(2),
+      timestamp: hasGrossWeigh ? item.dateTime2 || item.ngayGioCan : undefined,
+      locationOrReaderName: hasGrossWeigh ? 'Bàn cân điện tử' : undefined,
+      valueText: hasGrossWeigh
         ? `${formatWeightKg(item.khoiLuongTare)} · Hàng ${formatWeightKg(item.khoiLuongNet)}`
         : undefined,
       ticketNo: item.soPhieu,
+      confirmedBy: item.nguoiCan || undefined,
     },
+    { stepCode: 'CONG_BAO_VE', stepNumber: 4, label: 'Cổng (Bảo vệ)', status: statusOf(3), ticketNo: item.soPhieu },
+    { stepCode: 'CANG', stepNumber: 5, label: 'Cảng', status: statusOf(4), ticketNo: item.soPhieu },
   ];
 }
 
@@ -128,7 +131,7 @@ export function mapReportItemToOrderTrip(item: WeighingReportItem, existingTrips
   if (matched) {
     return {
       ...matched,
-      timeline: matched.timeline?.length === 4 ? matched.timeline : item.steps || buildReportFallbackSteps(item),
+      timeline: matched.timeline?.length === 5 ? matched.timeline : item.steps || buildReportFallbackSteps(item),
       warehouseScanLogs: matched.warehouseScanLogs ?? item.warehouseScanLogs,
       commandDepot: matched.commandDepot ?? item.commandDepot ?? undefined,
     };
@@ -153,7 +156,7 @@ export function mapReportItemToOrderTrip(item: WeighingReportItem, existingTrips
     completedTime: item.dateTime2 || item.ngayGioCan,
     scaleOperator: item.nguoiCan,
     commandDepot: item.commandDepot ?? undefined,
-    timeline: item.steps && item.steps.length === 4 ? item.steps : buildReportFallbackSteps(item),
+    timeline: item.steps && item.steps.length === 5 ? item.steps : buildReportFallbackSteps(item),
     warehouseScanLogs: item.warehouseScanLogs,
   };
 }
@@ -435,10 +438,11 @@ export const DETAILED_TICKET_HEADERS = [
   ...STANDARD_TICKET_HEADERS,
   'Mã Lệnh',
   'Số Thẻ',
-  'Cân Lần 1 (Giờ)',
-  'Vào Kho (Giờ)',
-  'Ra Kho (Giờ)',
-  'Cân Lần 2 (Giờ)',
+  'Cân Bì (Giờ)',
+  'Kho (Giờ)',
+  'Cân Tổng (Giờ)',
+  'Cổng Bảo Vệ (Giờ)',
+  'Cảng (Giờ)',
   'Trạng Thái Tiến Trình',
   'Ghi Chú',
 ];
@@ -504,30 +508,32 @@ export function mapTicketToDetailedRow(
 ): ExcelCellValue[] {
   const tKey = it.soPhieu.trim().toUpperCase();
   const pKey = normalizePlateKey(it.bienSoXe);
-  const steps = it.steps && it.steps.length === 4 ? it.steps : buildReportFallbackSteps(it);
-  const step1 = steps.find((s) => s.stepCode === 'WEIGH_1');
-  const step2 = steps.find((s) => s.stepCode === 'WAREHOUSE_IN');
-  const step3 = steps.find((s) => s.stepCode === 'WAREHOUSE_OUT');
-  const step4 = steps.find((s) => s.stepCode === 'WEIGH_2');
+  const steps = it.steps && it.steps.length === 5 ? it.steps : buildReportFallbackSteps(it);
+  const step1 = steps.find((s) => s.stepCode === 'TARE_WEIGH');
+  const step2 = steps.find((s) => s.stepCode === 'KHO');
+  const step3 = steps.find((s) => s.stepCode === 'GROSS_WEIGH');
+  const step4 = steps.find((s) => s.stepCode === 'CONG_BAO_VE');
+  const step5 = steps.find((s) => s.stepCode === 'CANG');
 
   const completedCount = steps.filter((s) => s.status === 'COMPLETED').length;
-  const hasWrongWarehouse = steps.some(
+  const hasWrongCheckpoint = steps.some(
     (s) =>
-      (s.stepCode === 'WAREHOUSE_IN' || s.stepCode === 'WAREHOUSE_OUT') &&
+      (s.stepCode === 'KHO' || s.stepCode === 'CONG_BAO_VE' || s.stepCode === 'CANG') &&
       s.status === 'COMPLETED' &&
       s.isWarehouseValid === false
   );
 
-  let progressText = `Đang xử lý (${completedCount}/4 bước)`;
-  if (hasWrongWarehouse) {
-    progressText = `Cảnh báo nhầm kho (${completedCount}/4 bước)`;
-  } else if (completedCount === 4) {
-    progressText = 'Hoàn tất 4/4 bước';
+  let progressText = `Đang xử lý (${completedCount}/5 bước)`;
+  if (hasWrongCheckpoint) {
+    progressText = `Cảnh báo điểm kiểm soát (${completedCount}/5 bước)`;
+  } else if (completedCount === 5) {
+    progressText = 'Hoàn tất 5/5 bước';
   } else if (
     step1?.status === 'COMPLETED' &&
-    step4?.status === 'COMPLETED' &&
+    step3?.status === 'COMPLETED' &&
     step2?.status !== 'COMPLETED' &&
-    step3?.status !== 'COMPLETED'
+    step4?.status !== 'COMPLETED' &&
+    step5?.status !== 'COMPLETED'
   ) {
     progressText = 'Chỉ cân 2 bước';
   }
@@ -546,8 +552,9 @@ export function mapTicketToDetailedRow(
     cardNo,
     step1?.status === 'COMPLETED' ? formatTimeVN(step1.timestamp || it.dateTime1 || it.ngayGioCan) : '',
     step2?.status === 'COMPLETED' ? formatTimeVN(step2.timestamp) : '',
-    step3?.status === 'COMPLETED' ? formatTimeVN(step3.timestamp) : '',
-    step4?.status === 'COMPLETED' ? formatTimeVN(step4.timestamp || it.dateTime2 || it.ngayGioCan) : '',
+    step3?.status === 'COMPLETED' ? formatTimeVN(step3.timestamp || it.dateTime2 || it.ngayGioCan) : '',
+    step4?.status === 'COMPLETED' ? formatTimeVN(step4.timestamp) : '',
+    step5?.status === 'COMPLETED' ? formatTimeVN(step5.timestamp) : '',
     progressText,
     uniqueNotes,
   ];

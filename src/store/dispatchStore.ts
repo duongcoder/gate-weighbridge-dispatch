@@ -70,7 +70,7 @@ export function buildDefaultTimeline(trip?: Partial<OrderTrip>): TripTimelineSte
       ? `Hàng ${formatKgVal(trip.netWeight)}`
       : undefined;
 
-  const completed = [hasWeigh1, false, false, hasWeigh2];
+  const completed = [hasWeigh1, false, hasWeigh2, false, false];
   let highestIdx = -1;
   for (let i = completed.length - 1; i >= 0; i--) {
     if (completed[i]) {
@@ -78,33 +78,36 @@ export function buildDefaultTimeline(trip?: Partial<OrderTrip>): TripTimelineSte
       break;
     }
   }
-  const currentIdx = !isClosed && highestIdx < 3 ? highestIdx + 1 : -1;
+  const currentIdx = !isClosed && highestIdx < 4 ? highestIdx + 1 : -1;
   const statusOf = (idx: number): TripTimelineStep['status'] =>
     completed[idx] ? 'COMPLETED' : idx === currentIdx ? 'CURRENT' : 'PENDING';
 
   return [
     {
-      stepCode: 'WEIGH_1',
+      stepCode: 'TARE_WEIGH',
       stepNumber: 1,
-      label: 'Vào cổng & Cân lần 1',
+      label: 'Cân bì',
       status: statusOf(0),
       timestamp: trip?.firstWeightTime,
       locationOrReaderName: hasWeigh1 ? 'Bàn cân điện tử' : undefined,
       valueText: w1Label,
       ticketNo: trip?.weighTicketNo,
+      confirmedBy: trip?.scaleOperator,
     },
-    { stepCode: 'WAREHOUSE_IN', stepNumber: 2, label: 'Vào kho', status: statusOf(1), ticketNo: trip?.weighTicketNo },
-    { stepCode: 'WAREHOUSE_OUT', stepNumber: 3, label: 'Ra kho', status: statusOf(2), ticketNo: trip?.weighTicketNo },
+    { stepCode: 'KHO', stepNumber: 2, label: 'Kho', status: statusOf(1), ticketNo: trip?.weighTicketNo },
     {
-      stepCode: 'WEIGH_2',
-      stepNumber: 4,
-      label: 'Cân lần 2 & Ra cổng',
-      status: statusOf(3),
+      stepCode: 'GROSS_WEIGH',
+      stepNumber: 3,
+      label: 'Cân tổng',
+      status: statusOf(2),
       timestamp: trip?.secondWeightTime,
       locationOrReaderName: hasWeigh2 ? 'Bàn cân điện tử' : undefined,
       valueText: w2Label,
       ticketNo: trip?.weighTicketNo,
+      confirmedBy: trip?.scaleOperator,
     },
+    { stepCode: 'CONG_BAO_VE', stepNumber: 4, label: 'Cổng (Bảo vệ)', status: statusOf(3), ticketNo: trip?.weighTicketNo },
+    { stepCode: 'CANG', stepNumber: 5, label: 'Cảng', status: statusOf(4), ticketNo: trip?.weighTicketNo },
   ];
 }
 
@@ -437,17 +440,17 @@ class DispatchStoreManager {
             if (item.weighTime) trip.weighTime = item.weighTime;
             if (item.commandDepot) trip.commandDepot = item.commandDepot;
 
-            // ===== TIẾN TRÌNH 4 BƯỚC CHUẨN & LỊCH SỬ QUÉT KHO =====
+            // ===== TIẾN TRÌNH 5 BƯỚC CHUẨN & LỊCH SỬ ĐIỂM KIỂM SOÁT =====
             trip.warehouseScanLogs = item.warehouseScanLogs
               ? item.warehouseScanLogs.map((l) => ({ ...l }))
               : [];
 
-            if (item.steps && item.steps.length > 0) {
+            if (item.steps && item.steps.length === 5) {
               trip.timeline = item.steps.map((s) => ({ ...s }));
-              const weigh1Step = item.steps.find((s) => s.stepCode === 'WEIGH_1');
-              const weigh2Step = item.steps.find((s) => s.stepCode === 'WEIGH_2');
-              if (weigh1Step?.timestamp) trip.firstWeightTime = weigh1Step.timestamp;
-              if (weigh2Step?.timestamp) trip.secondWeightTime = weigh2Step.timestamp;
+              const tareWeighStep = item.steps.find((s) => s.stepCode === 'TARE_WEIGH');
+              const grossWeighStep = item.steps.find((s) => s.stepCode === 'GROSS_WEIGH');
+              if (tareWeighStep?.timestamp) trip.firstWeightTime = tareWeighStep.timestamp;
+              if (grossWeighStep?.timestamp) trip.secondWeightTime = grossWeighStep.timestamp;
             } else {
               trip.timeline = buildDefaultTimeline(trip);
             }

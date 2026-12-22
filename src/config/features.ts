@@ -6,12 +6,12 @@
  */
 
 /**
- * Bật/tắt tiến trình 4 bước chuẩn của từng lượt xe ở tab Điều Phối Ghép Lệnh:
- *   1. Vào cổng & Cân lần 1 (Weighing.Mass) → 2. Vào kho (InOut MIN)
- *   → 3. Ra kho (InOut MAX) → 4. Cân lần 2 & Ra cổng (Weighing.Tare/Net).
+ * Bật/tắt tiến trình 5 bước chuẩn thực tế của từng lượt xe:
+ *   1. Cân bì (Weighing.Mass) → 2. Kho (InOut KHO) → 3. Cân tổng (Weighing.Tare/Net)
+ *   → 4. Cổng (Bảo vệ) (InOut CONG_BAO_VE) → 5. Cảng (InOut CANG).
  *
- * - `true` (mặc định): Hiển thị Stepper 4 bước ngay dưới mỗi dòng xe và Timeline chi tiết trong modal.
- * - `false`: Ẩn thanh Stepper 4 bước trên bảng.
+ * - `true` (mặc định): Hiển thị Stepper 5 bước và Timeline chi tiết trong modal.
+ * - `false`: Ẩn thanh Stepper 5 bước trên bảng.
  */
 export const SHOW_FOUR_STEP_PROGRESS = true;
 

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { TripTimelineStep, OrderTrip, WarehouseScanLog } from '../../types';
+import { CheckpointCode, TripTimelineStep, OrderTrip, WarehouseScanLog } from '../../types';
 import { buildDefaultTimeline } from '../../store/dispatchStore';
 import { formatDateTime } from '../../utils/formatters';
 import {
@@ -14,12 +14,14 @@ import {
   Hourglass,
   AlertTriangle,
   QrCode,
+  UserCheck,
 } from 'lucide-react';
 import {
-  Step1WeighEmptyIcon,
-  Step2WarehouseInIcon,
-  Step3WarehouseOutIcon,
-  Step4WeighLoadedIcon,
+  Step1TareWeighIcon,
+  Step2WarehouseIcon,
+  Step3GrossWeighIcon,
+  Step4SecurityGateIcon,
+  Step5PortIcon,
 } from '../common/TripStepIcons';
 
 interface TripTimelineStepperProps {
@@ -28,7 +30,7 @@ interface TripTimelineStepperProps {
   warehouseScanLogs?: WarehouseScanLog[];
   commandDepot?: string | null;
   onClickStep?: (e: React.MouseEvent) => void;
-  onOpenWarehouseLogs?: (focusStepCode: 'WAREHOUSE_IN' | 'WAREHOUSE_OUT') => void;
+  onOpenWarehouseLogs?: (focusStepCode: CheckpointCode) => void;
 }
 
 interface HoveredTooltipState {
@@ -40,14 +42,16 @@ interface HoveredTooltipState {
 
 function getWaitingMessage(stepCode: TripTimelineStep['stepCode']): string {
   switch (stepCode) {
-    case 'WEIGH_1':
-      return 'Đang chờ cân lần 1...';
-    case 'WAREHOUSE_IN':
-      return 'Đang chờ tín hiệu vào kho...';
-    case 'WAREHOUSE_OUT':
-      return 'Đang chờ tín hiệu ra kho...';
-    case 'WEIGH_2':
-      return 'Đang chờ cân lần 2...';
+    case 'TARE_WEIGH':
+      return 'Đang chờ cân bì...';
+    case 'KHO':
+      return 'Đang chờ xác nhận tại kho...';
+    case 'GROSS_WEIGH':
+      return 'Đang chờ cân tổng...';
+    case 'CONG_BAO_VE':
+      return 'Đang chờ qua cổng bảo vệ...';
+    case 'CANG':
+      return 'Đang chờ xác nhận tại cảng...';
     default:
       return 'Đang chờ xử lý...';
   }
@@ -55,21 +59,27 @@ function getWaitingMessage(stepCode: TripTimelineStep['stepCode']): string {
 
 function getStepIcon(stepCode: TripTimelineStep['stepCode']) {
   switch (stepCode) {
-    case 'WEIGH_1':
-      return Step1WeighEmptyIcon;
-    case 'WAREHOUSE_IN':
-      return Step2WarehouseInIcon;
-    case 'WAREHOUSE_OUT':
-      return Step3WarehouseOutIcon;
-    case 'WEIGH_2':
-      return Step4WeighLoadedIcon;
+    case 'TARE_WEIGH':
+      return Step1TareWeighIcon;
+    case 'KHO':
+      return Step2WarehouseIcon;
+    case 'GROSS_WEIGH':
+      return Step3GrossWeighIcon;
+    case 'CONG_BAO_VE':
+      return Step4SecurityGateIcon;
+    case 'CANG':
+      return Step5PortIcon;
     default:
       return Clock;
   }
 }
 
-function isWarehouseStep(stepCode: TripTimelineStep['stepCode']): stepCode is 'WAREHOUSE_IN' | 'WAREHOUSE_OUT' {
-  return stepCode === 'WAREHOUSE_IN' || stepCode === 'WAREHOUSE_OUT';
+function isCheckpointStep(stepCode: TripTimelineStep['stepCode']): stepCode is CheckpointCode {
+  return stepCode === 'KHO' || stepCode === 'CONG_BAO_VE' || stepCode === 'CANG';
+}
+
+function isWeighStep(stepCode: TripTimelineStep['stepCode']): boolean {
+  return stepCode === 'TARE_WEIGH' || stepCode === 'GROSS_WEIGH';
 }
 
 export const TripTimelineStepper: React.FC<TripTimelineStepperProps> = ({
@@ -85,16 +95,16 @@ export const TripTimelineStepper: React.FC<TripTimelineStepperProps> = ({
   const resolvedDepot = commandDepot ?? trip?.commandDepot ?? null;
   const resolvedScanLogs = warehouseScanLogs ?? trip?.warehouseScanLogs ?? [];
   const steps: TripTimelineStep[] =
-    stepsProp && stepsProp.length === 4
+    stepsProp && stepsProp.length === 5
       ? stepsProp
-      : trip?.timeline && trip.timeline.length === 4
+      : trip?.timeline && trip.timeline.length === 5
       ? trip.timeline
       : buildDefaultTimeline(trip);
 
   const handleMouseEnter = (e: React.MouseEvent<HTMLDivElement>, step: TripTimelineStep) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const clampedX = Math.max(160, Math.min(rect.left + rect.width / 2, window.innerWidth - 160));
-    const placeBelow = rect.top < 245;
+    const clampedX = Math.max(165, Math.min(rect.left + rect.width / 2, window.innerWidth - 165));
+    const placeBelow = rect.top < 260;
     setTooltip({
       step,
       x: clampedX,
@@ -108,7 +118,7 @@ export const TripTimelineStepper: React.FC<TripTimelineStepperProps> = ({
   };
 
   const handleNodeClick = (e: React.MouseEvent, step: TripTimelineStep) => {
-    if (isWarehouseStep(step.stepCode) && onOpenWarehouseLogs) {
+    if (isCheckpointStep(step.stepCode) && onOpenWarehouseLogs) {
       e.stopPropagation();
       setTooltip(null);
       onOpenWarehouseLogs(step.stepCode);
@@ -120,10 +130,17 @@ export const TripTimelineStepper: React.FC<TripTimelineStepperProps> = ({
   };
 
   const tooltipStep = tooltip?.step;
-  const tooltipIsWh = tooltipStep ? isWarehouseStep(tooltipStep.stepCode) : false;
-  const tooltipIsWrongWh = tooltipIsWh && tooltipStep?.status === 'COMPLETED' && tooltipStep.isWarehouseValid === false;
-  const tooltipIsValidWh = tooltipIsWh && tooltipStep?.status === 'COMPLETED' && tooltipStep.isWarehouseValid !== false;
-  const tooltipScanCount = tooltipStep?.scanCount ?? resolvedScanLogs.length;
+  const tooltipIsCp = tooltipStep ? isCheckpointStep(tooltipStep.stepCode) : false;
+  const tooltipIsWeigh = tooltipStep ? isWeighStep(tooltipStep.stepCode) : false;
+  const tooltipIsWrongCp =
+    tooltipIsCp && tooltipStep?.status === 'COMPLETED' && tooltipStep.isWarehouseValid === false;
+  const tooltipIsValidCp =
+    tooltipIsCp && tooltipStep?.status === 'COMPLETED' && tooltipStep.isWarehouseValid !== false;
+  const tooltipScanCount =
+    tooltipStep?.scanCount ??
+    (tooltipIsCp && tooltipStep
+      ? resolvedScanLogs.filter((l) => (l.checkpointCode || 'KHO') === tooltipStep.stepCode).length
+      : resolvedScanLogs.length);
 
   const tooltipNode =
     tooltip && tooltipStep && typeof document !== 'undefined'
@@ -138,16 +155,16 @@ export const TripTimelineStepper: React.FC<TripTimelineStepperProps> = ({
           >
             <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-700/80">
               <span className="font-bold text-xs text-white">
-                Bước {tooltipStep.stepNumber}/4: {tooltipStep.label}
+                {tooltipStep.stepNumber}. {tooltipStep.label}
               </span>
-              {tooltipIsWrongWh ? (
+              {tooltipIsWrongCp ? (
                 <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 bg-rose-500/25 text-rose-300 border border-rose-500/60">
                   <AlertTriangle className="w-3 h-3" />
-                  CẢNH BÁO: NHẦM KHO
+                  CẢNH BÁO
                 </span>
-              ) : tooltipIsValidWh ? (
+              ) : tooltipIsValidCp ? (
                 <span className="px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-                  Đúng kho
+                  Đã hoàn thành
                 </span>
               ) : (
                 <span
@@ -162,8 +179,8 @@ export const TripTimelineStepper: React.FC<TripTimelineStepperProps> = ({
                   {tooltipStep.status === 'COMPLETED'
                     ? 'Đã hoàn thành'
                     : tooltipStep.status === 'CURRENT'
-                    ? 'Đang thực hiện'
-                    : 'Chờ xử lý'}
+                    ? 'Đang chờ'
+                    : 'Đang chờ'}
                 </span>
               )}
             </div>
@@ -175,10 +192,10 @@ export const TripTimelineStepper: React.FC<TripTimelineStepperProps> = ({
               </div>
             )}
 
-            {tooltipIsValidWh && tooltipStep.hasWrongWarehouseScan && (
+            {tooltipIsValidCp && tooltipStep.hasWrongWarehouseScan && (
               <div className="flex items-center gap-1.5 text-rose-300 font-semibold">
                 <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                <span>Có lịch sử quét nhầm kho trước khi quét lại đúng</span>
+                <span>Có lịch sử quét cảnh báo / nhầm điểm trước đó</span>
               </div>
             )}
 
@@ -190,27 +207,6 @@ export const TripTimelineStepper: React.FC<TripTimelineStepperProps> = ({
               </div>
             )}
 
-            {tooltipStep.locationOrReaderName && (
-              <div className="flex items-center gap-1.5 text-slate-300">
-                <MapPin className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-                <span className="truncate">
-                  {tooltipIsWh ? 'Kho thực tế quét: ' : 'Vị trí: '}
-                  <b className={tooltipIsWrongWh ? 'text-rose-300' : 'text-white'}>
-                    {tooltipStep.locationOrReaderName}
-                  </b>
-                </span>
-              </div>
-            )}
-
-            {tooltipIsWh && resolvedDepot && (
-              <div className="flex items-center gap-1.5 text-slate-300">
-                <Warehouse className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                <span className="truncate">
-                  Kho theo lệnh: <b className="text-white">{resolvedDepot}</b>
-                </span>
-              </div>
-            )}
-
             <div className="flex items-center gap-1.5 text-slate-300">
               <Clock className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
               <span>Thời gian:</span>
@@ -219,7 +215,7 @@ export const TripTimelineStepper: React.FC<TripTimelineStepperProps> = ({
               </b>
             </div>
 
-            {tooltipStep.valueText && !tooltipIsWh && (
+            {tooltipIsWeigh && tooltipStep.valueText && (
               <div className="flex items-center gap-1.5 text-slate-300">
                 <Scale className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                 <span>Khối lượng:</span>
@@ -227,10 +223,40 @@ export const TripTimelineStepper: React.FC<TripTimelineStepperProps> = ({
               </div>
             )}
 
-            {tooltipIsWh && (
+            {tooltipStep.locationOrReaderName && (
+              <div className="flex items-center gap-1.5 text-slate-300">
+                <MapPin className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                <span className="truncate">
+                  {tooltipIsCp ? 'Điểm xác nhận: ' : 'Vị trí: '}
+                  <b className={tooltipIsWrongCp ? 'text-rose-300' : 'text-white'}>
+                    {tooltipStep.locationOrReaderName}
+                  </b>
+                </span>
+              </div>
+            )}
+
+            {tooltipStep.stepCode === 'KHO' && resolvedDepot && (
+              <div className="flex items-center gap-1.5 text-slate-300">
+                <Warehouse className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                <span className="truncate">
+                  Kho theo lệnh: <b className="text-white">{resolvedDepot}</b>
+                </span>
+              </div>
+            )}
+
+            {tooltipStep.confirmedBy && (
+              <div className="flex items-center gap-1.5 text-slate-300">
+                <UserCheck className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                <span className="truncate">
+                  Xác nhận: <b className="text-white">{tooltipStep.confirmedBy}</b>
+                </span>
+              </div>
+            )}
+
+            {tooltipIsCp && (
               <div className="flex items-center gap-1.5 text-slate-300">
                 <QrCode className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-                <span>Tổng số lần quét QR kho:</span>
+                <span>Lượt quét ghi nhận:</span>
                 <b className="font-mono text-white">{tooltipScanCount}</b>
               </div>
             )}
@@ -249,9 +275,9 @@ export const TripTimelineStepper: React.FC<TripTimelineStepperProps> = ({
               </div>
             )}
 
-            {tooltipIsWh && (
+            {tooltipIsCp && (
               <div className="pt-1 border-t border-slate-700/80 text-[10px] text-amber-300 font-medium">
-                Click vào icon để xem danh sách các lần quét QR kho
+                Click vào icon để xem &amp; ghi nhận lịch sử điểm kiểm soát
               </div>
             )}
           </div>,
@@ -261,18 +287,18 @@ export const TripTimelineStepper: React.FC<TripTimelineStepperProps> = ({
 
   return (
     <div className="flex items-center justify-center w-full">
-      <div className="inline-flex items-center gap-1">
+      <div className="inline-flex items-center gap-0.5">
         {steps.map((step, idx) => {
           const isCompleted = step.status === 'COMPLETED';
           const isCurrent = step.status === 'CURRENT';
-          const isWh = isWarehouseStep(step.stepCode);
-          const isWrongWarehouse = isWh && isCompleted && step.isWarehouseValid === false;
+          const isCp = isCheckpointStep(step.stepCode);
+          const isWrongCp = isCp && isCompleted && step.isWarehouseValid === false;
           const showHistoryWarningDot =
-            isWh && isCompleted && step.isWarehouseValid !== false && step.hasWrongWarehouseScan === true;
+            isCp && isCompleted && step.isWarehouseValid !== false && step.hasWrongWarehouseScan === true;
 
           const Icon = getStepIcon(step.stepCode);
 
-          const nodeClass = isWrongWarehouse
+          const nodeClass = isWrongCp
             ? 'bg-rose-600 text-white ring-2 ring-rose-500/40 shadow-sm shadow-rose-600/30'
             : isCompleted
             ? 'bg-emerald-500 text-white shadow-sm shadow-emerald-500/25'
@@ -280,7 +306,7 @@ export const TripTimelineStepper: React.FC<TripTimelineStepperProps> = ({
             ? 'bg-amber-500 text-white shadow-sm shadow-amber-500/30 ring-2 ring-amber-400/40'
             : 'bg-slate-100/90 dark:bg-industrial-800 border border-slate-200/90 dark:border-industrial-700 text-slate-400 dark:text-slate-500';
 
-          const connectorClass = isWrongWarehouse
+          const connectorClass = isWrongCp
             ? 'bg-rose-500'
             : isCompleted
             ? 'bg-emerald-500'
@@ -292,20 +318,20 @@ export const TripTimelineStepper: React.FC<TripTimelineStepperProps> = ({
                 onClick={(e) => handleNodeClick(e, step)}
                 onMouseEnter={(e) => handleMouseEnter(e, step)}
                 onMouseLeave={handleMouseLeave}
-                aria-label={`Bước ${step.stepNumber}/4: ${step.label}`}
+                aria-label={`${step.stepNumber}. ${step.label}`}
                 className={`relative w-[34px] h-[34px] rounded-[10px] flex items-center justify-center shrink-0 cursor-pointer transition-transform duration-150 hover:scale-110 ${nodeClass}`}
               >
-                <Icon className="w-[21px] h-[21px]" />
+                <Icon className="w-[22px] h-[22px]" />
                 {showHistoryWarningDot && (
                   <span
                     className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-white dark:ring-industrial-900"
-                    title="Có lịch sử quét nhầm kho trước đó"
+                    title="Có lịch sử quét cảnh báo trước đó"
                   />
                 )}
               </div>
 
               {idx < steps.length - 1 && (
-                <div className={`w-1.5 h-[2.5px] rounded-full transition-colors shrink-0 ${connectorClass}`} />
+                <div className={`w-1 h-[2.5px] rounded-full transition-colors shrink-0 ${connectorClass}`} />
               )}
             </React.Fragment>
           );

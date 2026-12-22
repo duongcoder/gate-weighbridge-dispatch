@@ -25,7 +25,7 @@ import {
   FolderTree,
 } from 'lucide-react';
 import { formatWeightKg } from '../../utils/formatters';
-import { TripTimelineStep } from '../../types';
+import { CheckpointCode } from '../../types';
 import { useStore } from '../../store/dispatchStore';
 import { ReportTicketDetailModal } from './ReportTicketDetailModal';
 import { TripTimelineStepper } from '../dispatch/TripTimelineStepper';
@@ -44,6 +44,7 @@ import {
   STANDARD_TICKET_HEADERS,
   STANDARD_TICKET_NUMERIC_COLS,
   STANDARD_TICKET_SUM_COLS,
+  buildReportFallbackSteps,
   buildTicketEnrichmentIndex,
   exportWorkbookToExcel,
   isInboundOp,
@@ -52,49 +53,6 @@ import {
   mapTicketToStandardRow,
   normalizeTextKey,
 } from './reportUtils';
-
-function buildReportFallbackSteps(item: WeighingReportItem): TripTimelineStep[] {
-  const hasWeigh1 = item.khoiLuongGross > 0;
-  const hasWeigh2 = item.khoiLuongTare > 0 || item.khoiLuongNet > 0;
-  const completed = [hasWeigh1, false, false, hasWeigh2];
-  let highestIdx = -1;
-  for (let i = completed.length - 1; i >= 0; i--) {
-    if (completed[i]) {
-      highestIdx = i;
-      break;
-    }
-  }
-  const currentIdx = !hasWeigh2 && highestIdx < 3 ? highestIdx + 1 : -1;
-  const statusOf = (idx: number): TripTimelineStep['status'] =>
-    completed[idx] ? 'COMPLETED' : idx === currentIdx ? 'CURRENT' : 'PENDING';
-
-  return [
-    {
-      stepCode: 'WEIGH_1',
-      stepNumber: 1,
-      label: 'Vào cổng & Cân lần 1',
-      status: statusOf(0),
-      timestamp: item.ngayGioCan,
-      locationOrReaderName: hasWeigh1 ? 'Bàn cân điện tử' : undefined,
-      valueText: hasWeigh1 ? formatWeightKg(item.khoiLuongGross) : undefined,
-      ticketNo: item.soPhieu,
-    },
-    { stepCode: 'WAREHOUSE_IN', stepNumber: 2, label: 'Vào kho', status: statusOf(1), ticketNo: item.soPhieu },
-    { stepCode: 'WAREHOUSE_OUT', stepNumber: 3, label: 'Ra kho', status: statusOf(2), ticketNo: item.soPhieu },
-    {
-      stepCode: 'WEIGH_2',
-      stepNumber: 4,
-      label: 'Cân lần 2 & Ra cổng',
-      status: statusOf(3),
-      timestamp: hasWeigh2 ? item.ngayGioCan : undefined,
-      locationOrReaderName: hasWeigh2 ? 'Bàn cân điện tử' : undefined,
-      valueText: hasWeigh2
-        ? `${formatWeightKg(item.khoiLuongTare)} · Hàng ${formatWeightKg(item.khoiLuongNet)}`
-        : undefined,
-      ticketNo: item.soPhieu,
-    },
-  ];
-}
 
 function toLocalIsoDate(d: Date): string {
   const y = d.getFullYear();
@@ -143,11 +101,11 @@ export const ReportsView: React.FC = () => {
     ? summary.items.find((x) => x.soPhieu === selectedTicket.soPhieu) || selectedTicket
     : null;
 
-  // Selected item for Warehouse QR Scan History Modal
+  // Selected item for Checkpoint QR Scan History Modal
   const [warehouseLogsState, setWarehouseLogsState] = useState<{
     soPhieu: string;
     fallbackItem: WeighingReportItem;
-    focusStepCode: 'WAREHOUSE_IN' | 'WAREHOUSE_OUT';
+    focusStepCode: CheckpointCode;
   } | null>(null);
 
   const liveWarehouseItem = warehouseLogsState
@@ -351,7 +309,7 @@ export const ReportsView: React.FC = () => {
           [
             {
               sheetName: 'ChiTiet_DayDu',
-              title: 'BÁO CÁO NHẬT KÝ CÂN XE CHI TIẾT ĐẦY ĐỦ (LỆNH, THẺ & 4 BƯỚC)',
+              title: 'BÁO CÁO NHẬT KÝ CÂN XE CHI TIẾT ĐẦY ĐỦ (LỆNH, THẺ & 5 BƯỚC)',
               tuNgay,
               denNgay,
               filterNote,
@@ -856,7 +814,7 @@ export const ReportsView: React.FC = () => {
                 <th className="py-2.5 px-2.5 min-w-[76px] text-right text-emerald-600 dark:text-emerald-400 whitespace-nowrap">Hàng</th>
                 <th className="py-2.5 px-2.5 min-w-[90px] whitespace-nowrap">Cân Viên</th>
                 <th className="py-2.5 px-2 text-center w-14 min-w-[56px] whitespace-nowrap print:hidden">Thao Tác</th>
-                <th className="py-2.5 px-2.5 text-center w-[184px] min-w-[184px] whitespace-nowrap sticky right-0 z-20 bg-slate-50 dark:bg-industrial-950 border-l border-slate-200 dark:border-industrial-800 print:hidden">
+                <th className="py-2.5 px-2.5 text-center w-[232px] min-w-[232px] whitespace-nowrap sticky right-0 z-20 bg-slate-50 dark:bg-industrial-950 border-l border-slate-200 dark:border-industrial-800 print:hidden">
                   Tiến Trình
                 </th>
               </tr>
@@ -935,9 +893,9 @@ export const ReportsView: React.FC = () => {
                         </button>
                       </div>
                     </td>
-                    <td className="py-2 px-2.5 align-middle w-[184px] min-w-[184px] text-center whitespace-nowrap sticky right-0 z-10 bg-white dark:bg-industrial-900 group-hover:bg-slate-50 dark:group-hover:bg-industrial-800 border-l border-slate-200 dark:border-industrial-800 transition-colors print:hidden">
+                    <td className="py-2 px-2.5 align-middle w-[232px] min-w-[232px] text-center whitespace-nowrap sticky right-0 z-10 bg-white dark:bg-industrial-900 group-hover:bg-slate-50 dark:group-hover:bg-industrial-800 border-l border-slate-200 dark:border-industrial-800 transition-colors print:hidden">
                       <TripTimelineStepper
-                        steps={it.steps && it.steps.length === 4 ? it.steps : buildReportFallbackSteps(it)}
+                        steps={it.steps && it.steps.length === 5 ? it.steps : buildReportFallbackSteps(it)}
                         warehouseScanLogs={it.warehouseScanLogs}
                         commandDepot={it.commandDepot}
                         onOpenWarehouseLogs={(focusStepCode) =>
@@ -1017,6 +975,7 @@ export const ReportsView: React.FC = () => {
         onClose={() => setWarehouseLogsState(null)}
         context={warehouseModalContext}
         focusStepCode={warehouseLogsState?.focusStepCode}
+        onScanRecorded={() => setFilterTick((t) => t + 1)}
       />
     </div>
   );

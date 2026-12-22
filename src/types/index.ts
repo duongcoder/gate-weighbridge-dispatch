@@ -63,10 +63,13 @@ export type GateStep =
   | 'COMPLETED';        // Hoàn tất
 
 export type TripStepCode =
-  | 'WEIGH_1'
-  | 'WAREHOUSE_IN'
-  | 'WAREHOUSE_OUT'
-  | 'WEIGH_2';
+  | 'TARE_WEIGH'
+  | 'KHO'
+  | 'GROSS_WEIGH'
+  | 'CONG_BAO_VE'
+  | 'CANG';
+
+export type CheckpointCode = 'KHO' | 'CONG_BAO_VE' | 'CANG';
 
 export type TripStepStatus = 'COMPLETED' | 'CURRENT' | 'PENDING';
 
@@ -78,7 +81,9 @@ export interface TripTimelineImage {
 
 export interface WarehouseScanLog {
   inOutId: number;
-  direction: 'WAREHOUSE_IN' | 'WAREHOUSE_OUT' | 'WAREHOUSE' | string;
+  direction: 'KHO' | 'CONG_BAO_VE' | 'CANG' | 'WAREHOUSE_IN' | 'WAREHOUSE_OUT' | 'WAREHOUSE' | string;
+  checkpointCode?: CheckpointCode | string;
+  checkpointLabel?: string;
   readerId?: number;
   warehouseName: string;
   expectedWarehouseName?: string;
@@ -88,6 +93,7 @@ export interface WarehouseScanLog {
   rawFlag?: string;
   isValid?: boolean | null;
   note?: string;
+  confirmedBy?: string;
 }
 
 export interface TripTimelineStep {
@@ -101,6 +107,7 @@ export interface TripTimelineStep {
   ticketNo?: string;
   inOutId?: number;
   note?: string;
+  confirmedBy?: string;
   isWarehouseValid?: boolean | null;
   hasWrongWarehouseScan?: boolean;
   scanCount?: number;
@@ -147,9 +154,9 @@ export interface OrderTrip {
   notes?: string;
   /** Tên kho chỉ định trên lệnh (dbo.command.NameDepot) */
   commandDepot?: string;
-  /** Tiến trình 4 bước chuẩn từ dbo.Weighing + dbo.InOut + dbo.SetInput */
+  /** Tiến trình 5 bước chuẩn từ dbo.Weighing + dbo.InOut + dbo.SetInput */
   timeline?: TripTimelineStep[];
-  /** Toàn bộ danh sách các lần quét QR vào/ra kho (kiểm soát đúng/nhầm kho qua PathImage4) */
+  /** Toàn bộ danh sách các lần quét QR / thẻ tại 3 điểm kiểm soát (Kho, Cổng (Bảo vệ), Cảng) */
   warehouseScanLogs?: WarehouseScanLog[];
 }
 

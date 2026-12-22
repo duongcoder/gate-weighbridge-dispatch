@@ -21,12 +21,14 @@ import {
   AlertTriangle,
   QrCode,
   CheckCircle2,
+  UserCheck,
 } from 'lucide-react';
 import {
-  Step1WeighEmptyIcon,
-  Step2WarehouseInIcon,
-  Step3WarehouseOutIcon,
-  Step4WeighLoadedIcon,
+  Step1TareWeighIcon,
+  Step2WarehouseIcon,
+  Step3GrossWeighIcon,
+  Step4SecurityGateIcon,
+  Step5PortIcon,
 } from '../common/TripStepIcons';
 
 interface TripDetailModalProps {
@@ -39,17 +41,32 @@ interface TripDetailModalProps {
 
 function getTimelineIcon(stepCode: TripTimelineStep['stepCode']) {
   switch (stepCode) {
-    case 'WEIGH_1':
-      return Step1WeighEmptyIcon;
-    case 'WAREHOUSE_IN':
-      return Step2WarehouseInIcon;
-    case 'WAREHOUSE_OUT':
-      return Step3WarehouseOutIcon;
-    case 'WEIGH_2':
-      return Step4WeighLoadedIcon;
+    case 'TARE_WEIGH':
+      return Step1TareWeighIcon;
+    case 'KHO':
+      return Step2WarehouseIcon;
+    case 'GROSS_WEIGH':
+      return Step3GrossWeighIcon;
+    case 'CONG_BAO_VE':
+      return Step4SecurityGateIcon;
+    case 'CANG':
+      return Step5PortIcon;
     default:
       return Clock;
   }
+}
+
+function isCheckpointStep(stepCode: TripTimelineStep['stepCode']): boolean {
+  return stepCode === 'KHO' || stepCode === 'CONG_BAO_VE' || stepCode === 'CANG';
+}
+
+function getCheckpointLogLabel(log: { checkpointCode?: string; checkpointLabel?: string; direction?: string }) {
+  if (log.checkpointLabel) return log.checkpointLabel;
+  if (log.checkpointCode === 'CONG_BAO_VE' || log.direction === 'CONG_BAO_VE') return 'Cổng (Bảo vệ)';
+  if (log.checkpointCode === 'CANG' || log.direction === 'CANG') return 'Cảng';
+  if (log.direction === 'WAREHOUSE_IN') return 'Kho (Vào)';
+  if (log.direction === 'WAREHOUSE_OUT') return 'Kho (Ra)';
+  return 'Kho';
 }
 
 export const TripDetailModal: React.FC<TripDetailModalProps> = ({
@@ -89,7 +106,7 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
   const isInbound = primaryCommand?.type === 'Nhập hàng';
 
   const steps: TripTimelineStep[] =
-    trip.timeline && trip.timeline.length === 4
+    trip.timeline && trip.timeline.length === 5
       ? trip.timeline
       : buildDefaultTimeline(trip);
 
@@ -142,7 +159,7 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
             </div>
             <div className="flex items-center gap-2">
               <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-white dark:bg-industrial-900 border border-slate-200 dark:border-industrial-700 text-slate-700 dark:text-slate-300">
-                {completedCount}/4 bước{currentStep ? ` · Đang: ${currentStep.label}` : ''}
+                {completedCount}/5 bước{currentStep ? ` · Đang: ${currentStep.label}` : ''}
               </span>
               <GateStepBadge step={trip.step} />
             </div>
@@ -209,12 +226,12 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
             </div>
           </div>
 
-          {/* 4-Step Real-time Timeline (Weighing + InOut + SetInput) */}
+          {/* 5-Step Real-time Timeline (Cân bì · Kho · Cân tổng · Cổng (Bảo vệ) · Cảng) */}
           <div className="p-4 rounded-xl border border-slate-200 dark:border-industrial-800 bg-slate-50 dark:bg-industrial-950 space-y-3">
             <h4 className="font-bold text-xs uppercase tracking-wider text-slate-500 flex items-center justify-between">
               <span className="flex items-center gap-1.5">
                 <Clock className="w-4 h-4 text-amber-500" />
-                Tiến Trình 4 Bước Thực Tế (Cổng · Bàn Cân · Kho)
+                Tiến Trình 5 Bước Thực Tế (Cân bì · Kho · Cân tổng · Cổng · Cảng)
               </span>
               {trip.weighTicketNo && (
                 <span className="text-[11px] font-mono font-bold text-amber-600 dark:text-amber-400">
@@ -227,9 +244,9 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
               {steps.map((step, idx) => {
                 const isCompleted = step.status === 'COMPLETED';
                 const isCurrent = step.status === 'CURRENT';
-                const isWh = step.stepCode === 'WAREHOUSE_IN' || step.stepCode === 'WAREHOUSE_OUT';
-                const isWrongWarehouse = isWh && isCompleted && step.isWarehouseValid === false;
-                const isValidWarehouse = isWh && isCompleted && step.isWarehouseValid !== false;
+                const isCp = isCheckpointStep(step.stepCode);
+                const isWrongCheckpoint = isCp && isCompleted && step.isWarehouseValid === false;
+                const isValidCheckpoint = isCp && isCompleted && step.isWarehouseValid !== false;
                 const Icon = getTimelineIcon(step.stepCode);
 
                 const imageItems =
@@ -248,7 +265,7 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
                     <div className="flex flex-col items-center">
                       <div
                         className={`w-12 h-12 rounded-2xl border flex items-center justify-center shrink-0 z-10 ${
-                          isWrongWarehouse
+                          isWrongCheckpoint
                             ? 'bg-rose-600 border-rose-500 text-white ring-4 ring-rose-500/25 shadow-sm'
                             : isCompleted
                             ? 'bg-gradient-to-br from-emerald-500 to-emerald-600 border-emerald-500 text-white shadow-sm shadow-emerald-500/25'
@@ -257,7 +274,7 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
                             : 'bg-white dark:bg-industrial-900 border-slate-200 dark:border-industrial-700 text-slate-400 dark:text-slate-500'
                         }`}
                       >
-                        {isWrongWarehouse ? (
+                        {isWrongCheckpoint ? (
                           <AlertTriangle className="w-6 h-6" />
                         ) : (
                           <Icon className="w-7 h-7" />
@@ -266,7 +283,7 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
                       {idx < steps.length - 1 && (
                         <div
                           className={`w-0.5 flex-1 my-1 rounded-full ${
-                            isWrongWarehouse
+                            isWrongCheckpoint
                               ? 'bg-rose-500'
                               : isCompleted
                               ? 'bg-emerald-500'
@@ -279,7 +296,7 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
                     {/* Right Step Content Card */}
                     <div
                       className={`flex-1 rounded-xl border p-3 text-xs transition ${
-                        isWrongWarehouse
+                        isWrongCheckpoint
                           ? 'bg-rose-50/70 dark:bg-rose-950/35 border-rose-300 dark:border-rose-800'
                           : isCompleted
                           ? 'bg-white dark:bg-industrial-900 border-emerald-200 dark:border-emerald-900/60'
@@ -293,15 +310,15 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
                           <span className="font-bold text-sm text-industrial-900 dark:text-white">
                             {step.stepNumber}. {step.label}
                           </span>
-                          {isWrongWarehouse ? (
+                          {isWrongCheckpoint ? (
                             <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/80 dark:text-rose-300 dark:border-rose-700">
                               <AlertTriangle className="w-3 h-3" />
-                              Nhầm kho
+                              Cảnh báo
                             </span>
-                          ) : isValidWarehouse ? (
+                          ) : isValidCheckpoint ? (
                             <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-800">
                               <CheckCircle2 className="w-3 h-3" />
-                              Đúng kho
+                              Hợp lệ
                             </span>
                           ) : (
                             <span
@@ -313,13 +330,13 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
                                   : 'bg-slate-100 text-slate-500 border-slate-200 dark:bg-industrial-800 dark:text-slate-400 dark:border-industrial-700'
                               }`}
                             >
-                              {isCompleted ? 'Hoàn thành' : isCurrent ? 'Đang thực hiện' : 'Chưa tới'}
+                              {isCompleted ? 'Hoàn thành' : isCurrent ? 'Đang chờ' : 'Chưa tới'}
                             </span>
                           )}
-                          {isValidWarehouse && step.hasWrongWarehouseScan && (
+                          {isValidCheckpoint && step.hasWrongWarehouseScan && (
                             <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800">
                               <AlertTriangle className="w-3 h-3" />
-                              Từng quét nhầm trước đó
+                              Từng có cảnh báo trước đó
                             </span>
                           )}
                         </div>
@@ -330,19 +347,25 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
                       </div>
 
                       {/* Details Grid */}
-                      {(step.locationOrReaderName || step.valueText || step.ticketNo || step.note) && (
+                      {(step.locationOrReaderName || step.valueText || step.ticketNo || step.note || step.confirmedBy) && (
                         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-600 dark:text-slate-300">
                           {step.locationOrReaderName && (
                             <span className="inline-flex items-center gap-1">
                               <MapPin className="w-3.5 h-3.5 text-sky-500" />
-                              <span>Đầu đọc / Kho:</span>
+                              <span>Điểm xác nhận:</span>
                               <b className="text-industrial-900 dark:text-white">{step.locationOrReaderName}</b>
                             </span>
                           )}
-                          {step.valueText && (
+                          {step.valueText && !isCp && (
                             <span className="inline-flex items-center gap-1 font-mono">
                               <Scale className="w-3.5 h-3.5 text-emerald-500" />
                               <b className="text-emerald-600 dark:text-emerald-400">{step.valueText}</b>
+                            </span>
+                          )}
+                          {step.confirmedBy && (
+                            <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300">
+                              <UserCheck className="w-3.5 h-3.5 text-cyan-500" />
+                              <span>Xác nhận: <b>{step.confirmedBy}</b></span>
                             </span>
                           )}
                           {step.ticketNo && (
@@ -404,13 +427,13 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
             </div>
           </div>
 
-          {/* Warehouse QR Scan Logs (nếu có lượt quét kho) */}
+          {/* Checkpoint QR/Card Scan Logs (Kho, Cổng (Bảo vệ), Cảng) */}
           {trip.warehouseScanLogs && trip.warehouseScanLogs.length > 0 && (
             <div className="p-3.5 rounded-xl border border-slate-200 dark:border-industrial-800 bg-slate-50 dark:bg-industrial-950 space-y-2.5">
               <h4 className="font-bold text-xs uppercase tracking-wider text-slate-500 flex items-center justify-between">
                 <span className="flex items-center gap-1.5">
                   <QrCode className="w-4 h-4 text-amber-500" />
-                  Lịch Sử Quét QR Kho ({trip.warehouseScanLogs.length} lần)
+                  Lịch Sử Quét Điểm Kiểm Soát ({trip.warehouseScanLogs.length} lần)
                 </span>
                 {trip.commandDepot && (
                   <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
@@ -423,7 +446,7 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
                   <thead>
                     <tr className="bg-slate-50 dark:bg-industrial-950 border-b border-slate-200 dark:border-industrial-800 text-slate-500 dark:text-slate-400 font-bold uppercase">
                       <th className="p-2 text-center w-10">#</th>
-                      <th className="p-2">Đầu đọc / Kho</th>
+                      <th className="p-2">Điểm kiểm soát</th>
                       <th className="p-2">Thời gian</th>
                       <th className="p-2 text-center">Kết quả</th>
                       <th className="p-2">Ghi chú</th>
@@ -437,7 +460,12 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
                       >
                         <td className="p-2 text-center font-mono text-slate-400">#{i + 1}</td>
                         <td className="p-2 font-semibold text-industrial-900 dark:text-white">
-                          {log.warehouseName}
+                          <span>{getCheckpointLogLabel(log)}</span>
+                          {log.warehouseName && log.warehouseName !== getCheckpointLogLabel(log) && (
+                            <span className="block text-[10px] font-normal text-slate-500 dark:text-slate-400">
+                              {log.warehouseName}
+                            </span>
+                          )}
                         </td>
                         <td className="p-2 font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
                           {log.scanTime ? formatDateTime(log.scanTime) : '---'}
@@ -445,11 +473,11 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
                         <td className="p-2 text-center">
                           {log.isValid === true ? (
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                              Đúng kho (1)
+                              Hợp lệ (1)
                             </span>
                           ) : log.isValid === false ? (
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300">
-                              Nhầm kho (0)
+                              Cảnh báo (0)
                             </span>
                           ) : (
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-500 dark:bg-industrial-800 dark:text-slate-400">

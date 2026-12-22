@@ -471,7 +471,7 @@ export const CommandReportView: React.FC = () => {
             Bảng Tổng Hợp Theo Lệnh ({commandRows.length} Lệnh)
           </span>
           <span className="text-[11px] text-slate-500 dark:text-slate-400 print:hidden">
-            Bấm vào dòng lệnh để xem các lượt cân &amp; tiến trình 4 bước
+            Bấm vào dòng lệnh để xem các lượt cân &amp; tiến trình 5 bước
           </span>
         </div>
 

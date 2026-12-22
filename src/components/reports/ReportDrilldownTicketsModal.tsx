@@ -11,7 +11,7 @@ import {
   WarehouseScanHistoryModal,
 } from '../dispatch/WarehouseScanHistoryModal';
 import { useStore } from '../../store/dispatchStore';
-import { OrderTrip } from '../../types';
+import { CheckpointCode, OrderTrip } from '../../types';
 import { buildReportFallbackSteps, mapReportItemToOrderTrip } from './reportUtils';
 
 interface ReportDrilldownTicketsModalProps {
@@ -40,7 +40,7 @@ export const ReportDrilldownTicketsModal: React.FC<ReportDrilldownTicketsModalPr
   const [ticketPrintTrip, setTicketPrintTrip] = useState<OrderTrip | null>(null);
   const [warehouseLogsState, setWarehouseLogsState] = useState<{
     item: WeighingReportItem;
-    focusStepCode: 'WAREHOUSE_IN' | 'WAREHOUSE_OUT';
+    focusStepCode: CheckpointCode;
   } | null>(null);
 
   const totalNetKg = useMemo(
@@ -168,7 +168,7 @@ export const ReportDrilldownTicketsModal: React.FC<ReportDrilldownTicketsModalPr
                       <tr
                         key={it.soPhieu}
                         onClick={() => handleOpenTripDetail(it)}
-                        title="Bấm để xem Chi tiết chuyến xe (4 bước)"
+                        title="Bấm để xem Chi tiết chuyến xe (5 bước)"
                         className="cursor-pointer divide-x divide-slate-200/80 dark:divide-industrial-800/75 hover:bg-amber-50/50 dark:hover:bg-industrial-800/60 transition-colors"
                       >
                         <td className="py-2.5 px-2 text-center font-mono text-slate-500 whitespace-nowrap">
@@ -228,7 +228,7 @@ export const ReportDrilldownTicketsModal: React.FC<ReportDrilldownTicketsModalPr
                         >
                           <TripTimelineStepper
                             steps={
-                              it.steps && it.steps.length === 4 ? it.steps : buildReportFallbackSteps(it)
+                              it.steps && it.steps.length === 5 ? it.steps : buildReportFallbackSteps(it)
                             }
                             warehouseScanLogs={it.warehouseScanLogs}
                             commandDepot={it.commandDepot}
@@ -245,7 +245,7 @@ export const ReportDrilldownTicketsModal: React.FC<ReportDrilldownTicketsModalPr
                               handleOpenTripDetail(it);
                             }}
                             className="p-1.5 rounded-lg text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-amber-50 dark:hover:bg-industrial-800 transition"
-                            title="Xem chi tiết 4 bước & phiếu cân"
+                            title="Xem chi tiết 5 bước & phiếu cân"
                           >
                             <Eye className="w-4 h-4" />
                           </button>
