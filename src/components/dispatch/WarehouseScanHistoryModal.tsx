@@ -195,8 +195,12 @@ export const WarehouseScanHistoryModal: React.FC<WarehouseScanHistoryModalProps>
 
   if (!resolved) return null;
 
-  const errorStepCount = (resolved.steps ?? []).filter((s) => s.status === 'ERROR').length;
-  const completedStepCount = (resolved.steps ?? []).filter((s) => s.status === 'COMPLETED').length;
+  const khoStep = (resolved.steps ?? []).find((s) => s.stepCode === 'KHO');
+  const khoIsError = khoStep?.status === 'ERROR';
+  const khoIsCorrected = khoStep?.status === 'CORRECTED';
+  const completedStepCount = (resolved.steps ?? []).filter(
+    (s) => s.status === 'COMPLETED' || s.status === 'CORRECTED'
+  ).length;
   const expectedDepot =
     resolved.commandDepot ||
     allLogs.find((l) => l.expectedWarehouseName && resolveCheckpointCode(l) === 'KHO')?.expectedWarehouseName ||
@@ -298,10 +302,17 @@ export const WarehouseScanHistoryModal: React.FC<WarehouseScanHistoryModalProps>
               <span className="px-2 py-0.5 rounded-md font-mono font-bold bg-slate-200/80 dark:bg-industrial-800 text-slate-800 dark:text-slate-200">
                 {allLogs.length} lượt quét
               </span>
-              {errorStepCount > 0 ? (
+              {khoIsError ? (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-bold bg-rose-100 text-rose-700 border border-rose-300 dark:bg-rose-950/80 dark:text-rose-300 dark:border-rose-700">
                   <AlertTriangle className="w-3.5 h-3.5" />
-                  Lỗi ({errorStepCount})
+                  Sai kho
+                </span>
+              ) : khoIsCorrected ? (
+                <span
+                  style={{ background: 'linear-gradient(135deg, #f43f5e 50%, #10b981 50%)' }}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-bold text-white shadow-sm"
+                >
+                  Đã quẹt lại đúng kho
                 </span>
               ) : resolved.steps && resolved.steps.length === 5 && completedStepCount === 5 ? (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-bold bg-emerald-100 text-emerald-700 border border-emerald-300 dark:bg-emerald-950/80 dark:text-emerald-300 dark:border-emerald-800">

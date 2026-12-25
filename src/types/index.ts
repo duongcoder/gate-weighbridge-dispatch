@@ -71,7 +71,7 @@ export type TripStepCode =
 
 export type CheckpointCode = 'KHO' | 'CONG_BAO_VE' | 'CANG';
 
-export type TripStepStatus = 'COMPLETED' | 'ERROR' | 'CURRENT' | 'PENDING';
+export type TripStepStatus = 'COMPLETED' | 'ERROR' | 'CORRECTED' | 'CURRENT' | 'PENDING';
 
 export interface TripTimelineImage {
   key: string;

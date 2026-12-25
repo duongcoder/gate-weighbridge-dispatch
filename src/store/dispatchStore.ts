@@ -72,54 +72,84 @@ export function buildDefaultTimeline(trip?: Partial<OrderTrip>): TripTimelineSte
       : undefined;
 
   const labels = ['Cân bì', 'Kho', 'Cân tổng', 'Cổng (Bảo vệ)', 'Cảng'];
-  const hasEvent = [hasWeigh1, false, hasWeigh2, false, false];
-  const statuses: TripTimelineStep['status'][] = [];
-  const errors: (string | undefined)[] = [];
+  const logs = trip?.warehouseScanLogs ?? [];
+  const isKhoLog = (l: { checkpointCode?: string; direction?: string }) =>
+    (l.checkpointCode || l.direction || 'KHO').toUpperCase() === 'KHO' ||
+    l.direction === 'WAREHOUSE_IN' ||
+    l.direction === 'WAREHOUSE_OUT' ||
+    l.direction === 'WAREHOUSE';
+  const khoLogs = logs.filter(isKhoLog);
+  const lastKho = khoLogs.length > 0 ? khoLogs[khoLogs.length - 1] : undefined;
+  const khoHasWrong = khoLogs.some((l) => l.rawFlag?.trim() === '0' || l.isValid === false);
+  const khoLastWrong = lastKho ? lastKho.rawFlag?.trim() === '0' || lastKho.isValid === false : false;
 
-  for (let i = 0; i < 5; i++) {
-    if (hasEvent[i]) {
-      statuses.push('COMPLETED');
-      errors.push(undefined);
+  let khoStatus: TripTimelineStep['status'] = 'PENDING';
+  let khoErrorMsg: string | undefined;
+  if (lastKho) {
+    if (khoLastWrong) {
+      khoStatus = 'ERROR';
+      khoErrorMsg = 'Lỗi: Quẹt sai kho — Đang chờ quẹt lại đúng kho';
+    } else if (khoHasWrong) {
+      khoStatus = 'CORRECTED';
+      khoErrorMsg = 'Đã quẹt sai kho, sau đó đã quẹt lại đúng kho';
     } else {
-      const jumpedTo = hasEvent.findIndex((val, k) => k > i && val);
-      if (jumpedTo >= 0) {
-        statuses.push('ERROR');
-        errors.push(`Lỗi: Xe đã qua ${labels[jumpedTo]} nhưng chưa thực hiện ${labels[i]} — Đang chờ thực hiện lại`);
-      } else {
-        statuses.push('PENDING');
-        errors.push(undefined);
-      }
+      khoStatus = 'COMPLETED';
     }
   }
+
+  const hasGateLog = logs.some((l) => (l.checkpointCode || l.direction || '').toUpperCase() === 'CONG_BAO_VE');
+  const hasPortLog = logs.some((l) => (l.checkpointCode || l.direction || '').toUpperCase() === 'CANG');
 
   return [
     {
       stepCode: 'TARE_WEIGH',
       stepNumber: 1,
       label: labels[0],
-      status: statuses[0],
-      errorMessage: errors[0],
+      status: hasWeigh1 ? 'COMPLETED' : 'PENDING',
       timestamp: trip?.firstWeightTime,
       locationOrReaderName: hasWeigh1 ? 'Bàn cân điện tử' : undefined,
       valueText: w1Label,
       ticketNo: trip?.weighTicketNo,
       confirmedBy: trip?.scaleOperator,
     },
-    { stepCode: 'KHO', stepNumber: 2, label: labels[1], status: statuses[1], errorMessage: errors[1], ticketNo: trip?.weighTicketNo },
+    {
+      stepCode: 'KHO',
+      stepNumber: 2,
+      label: labels[1],
+      status: khoStatus,
+      errorMessage: khoErrorMsg,
+      timestamp: lastKho?.scanTime,
+      locationOrReaderName: lastKho?.warehouseName,
+      ticketNo: trip?.weighTicketNo,
+      isWarehouseValid: lastKho ? !khoLastWrong : null,
+      hasWrongWarehouseScan: khoHasWrong,
+      scanCount: khoLogs.length,
+    },
     {
       stepCode: 'GROSS_WEIGH',
       stepNumber: 3,
       label: labels[2],
-      status: statuses[2],
-      errorMessage: errors[2],
+      status: hasWeigh2 ? 'COMPLETED' : 'PENDING',
       timestamp: trip?.secondWeightTime,
       locationOrReaderName: hasWeigh2 ? 'Bàn cân điện tử' : undefined,
       valueText: w2Label,
       ticketNo: trip?.weighTicketNo,
       confirmedBy: trip?.scaleOperator,
     },
-    { stepCode: 'CONG_BAO_VE', stepNumber: 4, label: labels[3], status: statuses[3], errorMessage: errors[3], ticketNo: trip?.weighTicketNo },
-    { stepCode: 'CANG', stepNumber: 5, label: labels[4], status: statuses[4], errorMessage: errors[4], ticketNo: trip?.weighTicketNo },
+    {
+      stepCode: 'CONG_BAO_VE',
+      stepNumber: 4,
+      label: labels[3],
+      status: hasGateLog ? 'COMPLETED' : 'PENDING',
+      ticketNo: trip?.weighTicketNo,
+    },
+    {
+      stepCode: 'CANG',
+      stepNumber: 5,
+      label: labels[4],
+      status: hasPortLog ? 'COMPLETED' : 'PENDING',
+      ticketNo: trip?.weighTicketNo,
+    },
   ];
 }
 

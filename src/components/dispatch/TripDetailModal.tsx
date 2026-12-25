@@ -111,12 +111,17 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
       : buildDefaultTimeline(trip);
 
   const currentStep = steps.find((s) => s.status === 'CURRENT');
-  const completedCount = steps.filter((s) => s.status === 'COMPLETED').length;
-  const hasSkipError = steps.some((s) => s.status === 'ERROR');
+  const khoStep = steps.find((s) => s.stepCode === 'KHO');
+  const khoIsError = khoStep?.status === 'ERROR';
+  const khoIsCorrected = khoStep?.status === 'CORRECTED';
+  const completedCount = steps.filter(
+    (s) => s.status === 'COMPLETED' || s.status === 'CORRECTED'
+  ).length;
   const tareWeighDone = steps.find((s) => s.stepCode === 'TARE_WEIGH')?.status === 'COMPLETED';
   const grossWeighDone = steps.find((s) => s.stepCode === 'GROSS_WEIGH')?.status === 'COMPLETED';
-  const allFiveCompleted = completedCount === 5;
-  const isWeighedAwaitingCheckpoints = !allFiveCompleted && !hasSkipError && tareWeighDone && grossWeighDone;
+  const allFiveCompleted = completedCount === 5 && !khoIsError;
+  const isWeighedAwaitingCheckpoints =
+    !allFiveCompleted && !khoIsError && !khoIsCorrected && tareWeighDone && grossWeighDone;
 
   const partnerFallback = [trip.buyer, trip.seller].filter(Boolean).join(' — ');
   const customerDisplay = primaryCommand?.customer || partnerFallback || '---';
@@ -182,10 +187,17 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
                   <span className="w-2 h-2 rounded-full bg-emerald-500" />
                   Hoàn tất chuyến
                 </span>
-              ) : hasSkipError ? (
+              ) : khoIsError ? (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-300 dark:bg-rose-950/80 dark:text-rose-300 dark:border-rose-700">
                   <AlertTriangle className="w-3.5 h-3.5" />
-                  Lỗi ({completedCount}/5 bước)
+                  Sai kho ({completedCount}/5 bước)
+                </span>
+              ) : khoIsCorrected ? (
+                <span
+                  style={{ background: 'linear-gradient(135deg, #f43f5e 50%, #10b981 50%)' }}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold text-white shadow-sm"
+                >
+                  Đã quẹt lại đúng kho ({completedCount}/5 bước)
                 </span>
               ) : isWeighedAwaitingCheckpoints ? (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-sky-100 text-sky-800 border border-sky-300 dark:bg-sky-950/80 dark:text-sky-300 dark:border-sky-700">
@@ -278,10 +290,11 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
 
             <div className="space-y-2.5">
               {steps.map((step, idx) => {
-                const isCompleted = step.status === 'COMPLETED';
                 const isCp = isCheckpointStep(step.stepCode);
-                const isErrorStep = step.status === 'ERROR' || (isCp && isCompleted && step.isWarehouseValid === false);
-                const isStepDone = isCompleted && !isErrorStep;
+                const isKho = step.stepCode === 'KHO';
+                const isErrorStep = isKho && step.status === 'ERROR';
+                const isCorrectedStep = isKho && step.status === 'CORRECTED';
+                const isStepDone = step.status === 'COMPLETED' && !isErrorStep && !isCorrectedStep;
                 const Icon = getTimelineIcon(step.stepCode);
 
                 const imageItems =
@@ -299,9 +312,16 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
                     {/* Left Vertical Line & Node */}
                     <div className="flex flex-col items-center">
                       <div
+                        style={
+                          isCorrectedStep
+                            ? { background: 'linear-gradient(135deg, #f43f5e 50%, #10b981 50%)' }
+                            : undefined
+                        }
                         className={`w-12 h-12 rounded-2xl border flex items-center justify-center shrink-0 z-10 ${
                           isErrorStep
                             ? 'bg-rose-500 border-rose-400 text-white ring-4 ring-rose-300/40 shadow-sm shadow-rose-500/30'
+                            : isCorrectedStep
+                            ? 'border-emerald-400/70 text-white shadow-sm'
                             : isStepDone
                             ? 'bg-gradient-to-br from-emerald-500 to-emerald-600 border-emerald-500 text-white shadow-sm shadow-emerald-500/25'
                             : 'bg-slate-100 dark:bg-industrial-900 border-slate-200 dark:border-industrial-700 text-slate-400 dark:text-slate-500'
@@ -311,9 +331,16 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
                       </div>
                       {idx < steps.length - 1 && (
                         <div
+                          style={
+                            isCorrectedStep
+                              ? { background: 'linear-gradient(180deg, #f43f5e 50%, #10b981 50%)' }
+                              : undefined
+                          }
                           className={`w-0.5 flex-1 my-1 rounded-full ${
                             isErrorStep
                               ? 'bg-rose-400'
+                              : isCorrectedStep
+                              ? ''
                               : isStepDone
                               ? 'bg-emerald-500'
                               : 'bg-slate-200 dark:bg-industrial-800'
@@ -327,6 +354,8 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
                       className={`flex-1 rounded-xl border p-3 text-xs transition ${
                         isErrorStep
                           ? 'bg-rose-50/75 dark:bg-rose-950/35 border-rose-300 dark:border-rose-800'
+                          : isCorrectedStep
+                          ? 'bg-gradient-to-r from-rose-50/60 via-white to-emerald-50/70 dark:from-rose-950/30 dark:via-industrial-900 dark:to-emerald-950/30 border-emerald-300/80 dark:border-emerald-800'
                           : isStepDone
                           ? 'bg-white dark:bg-industrial-900 border-emerald-200 dark:border-emerald-900/60'
                           : 'bg-white/60 dark:bg-industrial-900/40 border-slate-200 dark:border-industrial-800 opacity-75'
@@ -340,16 +369,23 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
                           {isErrorStep ? (
                             <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/80 dark:text-rose-300 dark:border-rose-700">
                               <AlertTriangle className="w-3 h-3" />
-                              Lỗi
+                              Sai kho
+                            </span>
+                          ) : isCorrectedStep ? (
+                            <span
+                              style={{ background: 'linear-gradient(135deg, #f43f5e 50%, #10b981 50%)' }}
+                              className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full text-white shadow-sm"
+                            >
+                              Quẹt lại đúng kho
                             </span>
                           ) : isStepDone ? (
                             <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-800">
                               <CheckCircle2 className="w-3 h-3" />
-                              Hoàn thành
+                              {isKho ? 'Đúng kho' : 'Hoàn thành'}
                             </span>
                           ) : (
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-slate-100 text-slate-500 border-slate-200 dark:bg-industrial-800 dark:text-slate-400 dark:border-industrial-700">
-                              Đang chờ
+                              Chưa quẹt
                             </span>
                           )}
                         </div>
@@ -359,10 +395,19 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
                         </span>
                       </div>
 
-                      {isErrorStep && step.errorMessage && (
+                      {isErrorStep && (
                         <div className="mt-2 flex items-start gap-1.5 text-[11px] font-medium text-rose-700 dark:text-rose-300">
                           <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                          <span>{step.errorMessage}</span>
+                          <span>{step.errorMessage || 'Lỗi: Quẹt sai kho — Đang chờ quẹt lại đúng kho'}</span>
+                        </div>
+                      )}
+
+                      {isCorrectedStep && (
+                        <div className="mt-2 flex items-start gap-1.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                          <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-rose-500" />
+                          <span>
+                            {step.errorMessage || 'Đã từng quẹt sai kho, sau đó đã quẹt lại đúng kho'}
+                          </span>
                         </div>
                       )}
 

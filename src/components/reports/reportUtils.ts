@@ -82,47 +82,67 @@ export function buildReportFallbackSteps(item: WeighingReportItem): TripTimeline
   const hasTareWeigh = item.khoiLuongGross > 0;
   const hasGrossWeigh = item.khoiLuongTare > 0 || item.khoiLuongNet > 0;
   const labels = ['Cân bì', 'Kho', 'Cân tổng', 'Cổng (Bảo vệ)', 'Cảng'];
-  const hasEvent = [hasTareWeigh, false, hasGrossWeigh, false, false];
 
-  const statuses: TripTimelineStep['status'][] = [];
-  const errors: (string | undefined)[] = [];
+  const logs = item.warehouseScanLogs ?? [];
+  const isKhoLog = (l: { checkpointCode?: string; direction?: string }) =>
+    (l.checkpointCode || l.direction || 'KHO').toUpperCase() === 'KHO' ||
+    l.direction === 'WAREHOUSE_IN' ||
+    l.direction === 'WAREHOUSE_OUT' ||
+    l.direction === 'WAREHOUSE';
+  const khoLogs = logs.filter(isKhoLog);
+  const lastKho = khoLogs.length > 0 ? khoLogs[khoLogs.length - 1] : undefined;
+  const khoHasWrong = khoLogs.some((l) => l.rawFlag?.trim() === '0' || l.isValid === false);
+  const khoLastWrong = lastKho ? lastKho.rawFlag?.trim() === '0' || lastKho.isValid === false : false;
 
-  for (let i = 0; i < 5; i++) {
-    if (hasEvent[i]) {
-      statuses.push('COMPLETED');
-      errors.push(undefined);
+  let khoStatus: TripTimelineStep['status'] = 'PENDING';
+  let khoMessage: string | undefined;
+  if (lastKho) {
+    if (khoLastWrong) {
+      khoStatus = 'ERROR';
+      khoMessage = 'Lỗi: Quẹt sai kho — Đang chờ quẹt lại đúng kho';
+    } else if (khoHasWrong) {
+      khoStatus = 'CORRECTED';
+      khoMessage = 'Đã quẹt sai kho, sau đó đã quẹt lại đúng kho';
     } else {
-      const jumpedTo = hasEvent.findIndex((val, k) => k > i && val);
-      if (jumpedTo >= 0) {
-        statuses.push('ERROR');
-        errors.push(`Lỗi: Xe đã qua ${labels[jumpedTo]} nhưng chưa thực hiện ${labels[i]} — Đang chờ thực hiện lại`);
-      } else {
-        statuses.push('PENDING');
-        errors.push(undefined);
-      }
+      khoStatus = 'COMPLETED';
     }
   }
+
+  const gateLogs = logs.filter((l) => (l.checkpointCode || l.direction || '').toUpperCase() === 'CONG_BAO_VE');
+  const lastGate = gateLogs.length > 0 ? gateLogs[gateLogs.length - 1] : undefined;
+  const portLogs = logs.filter((l) => (l.checkpointCode || l.direction || '').toUpperCase() === 'CANG');
+  const lastPort = portLogs.length > 0 ? portLogs[portLogs.length - 1] : undefined;
 
   return [
     {
       stepCode: 'TARE_WEIGH',
       stepNumber: 1,
       label: labels[0],
-      status: statuses[0],
-      errorMessage: errors[0],
+      status: hasTareWeigh ? 'COMPLETED' : 'PENDING',
       timestamp: item.dateTime1 || item.ngayGioCan,
       locationOrReaderName: hasTareWeigh ? 'Bàn cân điện tử' : undefined,
       valueText: hasTareWeigh ? formatWeightKg(item.khoiLuongGross) : undefined,
       ticketNo: item.soPhieu,
       confirmedBy: item.nguoiCan || undefined,
     },
-    { stepCode: 'KHO', stepNumber: 2, label: labels[1], status: statuses[1], errorMessage: errors[1], ticketNo: item.soPhieu },
+    {
+      stepCode: 'KHO',
+      stepNumber: 2,
+      label: labels[1],
+      status: khoStatus,
+      errorMessage: khoMessage,
+      timestamp: lastKho?.scanTime,
+      locationOrReaderName: lastKho?.warehouseName,
+      ticketNo: item.soPhieu,
+      isWarehouseValid: lastKho ? !khoLastWrong : null,
+      hasWrongWarehouseScan: khoHasWrong,
+      scanCount: khoLogs.length,
+    },
     {
       stepCode: 'GROSS_WEIGH',
       stepNumber: 3,
       label: labels[2],
-      status: statuses[2],
-      errorMessage: errors[2],
+      status: hasGrossWeigh ? 'COMPLETED' : 'PENDING',
       timestamp: hasGrossWeigh ? item.dateTime2 || item.ngayGioCan : undefined,
       locationOrReaderName: hasGrossWeigh ? 'Bàn cân điện tử' : undefined,
       valueText: hasGrossWeigh
@@ -131,8 +151,26 @@ export function buildReportFallbackSteps(item: WeighingReportItem): TripTimeline
       ticketNo: item.soPhieu,
       confirmedBy: item.nguoiCan || undefined,
     },
-    { stepCode: 'CONG_BAO_VE', stepNumber: 4, label: labels[3], status: statuses[3], errorMessage: errors[3], ticketNo: item.soPhieu },
-    { stepCode: 'CANG', stepNumber: 5, label: labels[4], status: statuses[4], errorMessage: errors[4], ticketNo: item.soPhieu },
+    {
+      stepCode: 'CONG_BAO_VE',
+      stepNumber: 4,
+      label: labels[3],
+      status: lastGate ? 'COMPLETED' : 'PENDING',
+      timestamp: lastGate?.scanTime,
+      locationOrReaderName: lastGate?.warehouseName,
+      ticketNo: item.soPhieu,
+      scanCount: gateLogs.length,
+    },
+    {
+      stepCode: 'CANG',
+      stepNumber: 5,
+      label: labels[4],
+      status: lastPort ? 'COMPLETED' : 'PENDING',
+      timestamp: lastPort?.scanTime,
+      locationOrReaderName: lastPort?.warehouseName,
+      ticketNo: item.soPhieu,
+      scanCount: portLogs.length,
+    },
   ];
 }
 
@@ -141,7 +179,9 @@ export function mapReportItemToOrderTrip(item: WeighingReportItem, existingTrips
     (t) => (t.weighTicketNo || '').trim().toUpperCase() === item.soPhieu.trim().toUpperCase()
   );
   const resolvedSteps = item.steps && item.steps.length === 5 ? item.steps : buildReportFallbackSteps(item);
-  const completedCount = resolvedSteps.filter((s) => s.status === 'COMPLETED').length;
+  const completedCount = resolvedSteps.filter(
+    (s) => s.status === 'COMPLETED' || s.status === 'CORRECTED'
+  ).length;
   const fallbackStep: OrderTrip['step'] =
     completedCount === 5
       ? 'COMPLETED'
@@ -546,15 +586,14 @@ export function mapTicketToDetailedRow(
   const step4 = steps.find((s) => s.stepCode === 'CONG_BAO_VE');
   const step5 = steps.find((s) => s.stepCode === 'CANG');
 
-  const completedCount = steps.filter((s) => s.status === 'COMPLETED').length;
-  const hasSkipError = steps.some(
-    (s) => s.status === 'ERROR' || (s.isWarehouseValid === false && s.status !== 'COMPLETED')
-  );
+  const doneCount = steps.filter((s) => s.status === 'COMPLETED' || s.status === 'CORRECTED').length;
 
-  let progressText = `Đang xử lý (${completedCount}/5 bước)`;
-  if (hasSkipError) {
-    progressText = `Lỗi (${completedCount}/5 bước)`;
-  } else if (completedCount === 5) {
+  let progressText = `Đang xử lý (${doneCount}/5 bước)`;
+  if (step2?.status === 'ERROR') {
+    progressText = `Sai kho (${doneCount}/5 bước)`;
+  } else if (step2?.status === 'CORRECTED') {
+    progressText = `Đã quẹt lại đúng kho (${doneCount}/5 bước)`;
+  } else if (doneCount === 5) {
     progressText = 'Hoàn tất 5/5 bước';
   }
 
@@ -570,11 +609,11 @@ export function mapTicketToDetailedRow(
     ...mapTicketToStandardRow(it, idx),
     cmdCode,
     cardNo,
-    step1?.status === 'COMPLETED' ? formatTimeVN(step1.timestamp || it.dateTime1 || it.ngayGioCan) : '',
-    step2?.status === 'COMPLETED' ? formatTimeVN(step2.timestamp) : '',
-    step3?.status === 'COMPLETED' ? formatTimeVN(step3.timestamp || it.dateTime2 || it.ngayGioCan) : '',
-    step4?.status === 'COMPLETED' ? formatTimeVN(step4.timestamp) : '',
-    step5?.status === 'COMPLETED' ? formatTimeVN(step5.timestamp) : '',
+    (step1?.status === 'COMPLETED' || step1?.status === 'CORRECTED') ? formatTimeVN(step1.timestamp || it.dateTime1 || it.ngayGioCan) : '',
+    (step2?.status === 'COMPLETED' || step2?.status === 'CORRECTED') ? formatTimeVN(step2.timestamp) : '',
+    (step3?.status === 'COMPLETED' || step3?.status === 'CORRECTED') ? formatTimeVN(step3.timestamp || it.dateTime2 || it.ngayGioCan) : '',
+    (step4?.status === 'COMPLETED' || step4?.status === 'CORRECTED') ? formatTimeVN(step4.timestamp) : '',
+    (step5?.status === 'COMPLETED' || step5?.status === 'CORRECTED') ? formatTimeVN(step5.timestamp) : '',
     progressText,
     uniqueNotes,
   ];

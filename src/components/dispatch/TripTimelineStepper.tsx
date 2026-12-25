@@ -131,9 +131,11 @@ export const TripTimelineStepper: React.FC<TripTimelineStepperProps> = ({
 
   const tooltipStep = tooltip?.step;
   const tooltipIsCp = tooltipStep ? isCheckpointStep(tooltipStep.stepCode) : false;
+  const tooltipIsKho = tooltipStep?.stepCode === 'KHO';
   const tooltipIsWeigh = tooltipStep ? isWeighStep(tooltipStep.stepCode) : false;
-  const tooltipIsError = tooltipStep?.status === 'ERROR' || (tooltipIsCp && tooltipStep?.status === 'COMPLETED' && tooltipStep.isWarehouseValid === false);
-  const tooltipIsCompleted = tooltipStep?.status === 'COMPLETED' && !tooltipIsError;
+  const tooltipIsError = tooltipIsKho && tooltipStep?.status === 'ERROR';
+  const tooltipIsCorrected = tooltipIsKho && tooltipStep?.status === 'CORRECTED';
+  const tooltipIsCompleted = tooltipStep?.status === 'COMPLETED' && !tooltipIsError && !tooltipIsCorrected;
   const tooltipScanCount =
     tooltipStep?.scanCount ??
     (tooltipIsCp && tooltipStep
@@ -155,18 +157,35 @@ export const TripTimelineStepper: React.FC<TripTimelineStepperProps> = ({
               <span className="font-bold text-xs text-white">
                 {tooltipStep.stepNumber}. {tooltipStep.label}
               </span>
-              {tooltipIsError ? (
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 bg-rose-500/25 text-rose-300 border border-rose-500/60">
-                  <AlertTriangle className="w-3 h-3" />
-                  Lỗi
-                </span>
+              {tooltipIsKho ? (
+                tooltipIsError ? (
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 bg-rose-500/25 text-rose-300 border border-rose-500/60">
+                    <AlertTriangle className="w-3 h-3" />
+                    Sai kho
+                  </span>
+                ) : tooltipIsCorrected ? (
+                  <span
+                    style={{ background: 'linear-gradient(135deg, rgba(244,63,94,0.85) 50%, rgba(16,185,129,0.85) 50%)' }}
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 text-white shadow-sm"
+                  >
+                    Sai kho → Đã quẹt lại đúng kho
+                  </span>
+                ) : tooltipIsCompleted ? (
+                  <span className="px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                    Đúng kho
+                  </span>
+                ) : (
+                  <span className="px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 bg-slate-700 text-slate-300">
+                    Chưa quẹt
+                  </span>
+                )
               ) : tooltipIsCompleted ? (
                 <span className="px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
                   Đã hoàn thành
                 </span>
               ) : (
                 <span className="px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 bg-slate-700 text-slate-300">
-                  Đang chờ
+                  Chưa quẹt
                 </span>
               )}
             </div>
@@ -175,10 +194,18 @@ export const TripTimelineStepper: React.FC<TripTimelineStepperProps> = ({
               <div className="flex items-start gap-1.5 p-2 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-200 font-medium leading-snug">
                 <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-rose-300" />
                 <span>
-                  {tooltipStep.errorMessage || 'Lỗi (Chờ thực hiện lại)'}
+                  {tooltipStep.errorMessage || 'Lỗi: Quẹt sai kho — Đang chờ quẹt lại đúng kho'}
                 </span>
               </div>
-            ) : tooltipStep.status !== 'COMPLETED' ? (
+            ) : tooltipIsCorrected ? (
+              <div className="flex items-start gap-1.5 p-2 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-100 font-medium leading-snug">
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-rose-300" />
+                <span>
+                  Đã từng quẹt sai kho trước đó, sau đó đã quẹt lại đúng kho
+                  {tooltipStep.timestamp ? ` lúc ${formatDateTime(tooltipStep.timestamp)}` : ''}.
+                </span>
+              </div>
+            ) : !tooltipIsCompleted ? (
               <div className="flex items-center gap-1.5 text-slate-300 italic">
                 <Hourglass className="w-3.5 h-3.5 shrink-0" />
                 <span>{getWaitingMessage(tooltipStep.stepCode)}</span>
@@ -273,25 +300,38 @@ export const TripTimelineStepper: React.FC<TripTimelineStepperProps> = ({
     <div className="flex items-center justify-center w-full">
       <div className="inline-flex items-center gap-0.5">
         {steps.map((step, idx) => {
-          const isCompleted = step.status === 'COMPLETED';
-          const isCp = isCheckpointStep(step.stepCode);
-          const isError =
-            step.status === 'ERROR' || (isCp && isCompleted && step.isWarehouseValid === false);
-          const isStepDone = isCompleted && !isError;
+          const isKho = step.stepCode === 'KHO';
+          const isError = isKho && step.status === 'ERROR';
+          const isCorrected = isKho && step.status === 'CORRECTED';
+          const isStepDone = step.status === 'COMPLETED' && !isError && !isCorrected;
 
           const Icon = getStepIcon(step.stepCode);
 
           const nodeClass = isError
             ? 'bg-rose-500 text-white ring-2 ring-rose-300 dark:ring-rose-500/50 shadow-sm shadow-rose-500/30'
+            : isCorrected
+            ? 'text-white shadow-sm'
             : isStepDone
             ? 'bg-emerald-500 text-white shadow-sm shadow-emerald-500/25'
             : 'bg-slate-100 text-slate-400 dark:bg-industrial-800 border border-slate-200/90 dark:border-industrial-700 dark:text-slate-500';
 
+          const nodeStyle = isCorrected
+            ? { background: 'linear-gradient(135deg, #f43f5e 50%, #10b981 50%)' }
+            : undefined;
+
           const connectorClass = isError
             ? 'bg-rose-400'
+            : isCorrected
+            ? ''
             : isStepDone
             ? 'bg-emerald-500'
             : 'bg-slate-200 dark:bg-industrial-700';
+
+          const connectorStyle = isCorrected
+            ? { background: 'linear-gradient(90deg, #f43f5e 50%, #10b981 50%)' }
+            : undefined;
+
+          const ariaSuffix = isError ? ' (Sai kho)' : isCorrected ? ' (Đã quẹt lại đúng kho)' : '';
 
           return (
             <React.Fragment key={step.stepCode}>
@@ -299,14 +339,18 @@ export const TripTimelineStepper: React.FC<TripTimelineStepperProps> = ({
                 onClick={(e) => handleNodeClick(e, step)}
                 onMouseEnter={(e) => handleMouseEnter(e, step)}
                 onMouseLeave={handleMouseLeave}
-                aria-label={`${step.stepNumber}. ${step.label}${isError ? ' (Lỗi)' : ''}`}
+                style={nodeStyle}
+                aria-label={`${step.stepNumber}. ${step.label}${ariaSuffix}`}
                 className={`relative w-[34px] h-[34px] rounded-[10px] flex items-center justify-center shrink-0 cursor-pointer transition-transform duration-150 hover:scale-110 ${nodeClass}`}
               >
                 <Icon className="w-[22px] h-[22px]" />
               </div>
 
               {idx < steps.length - 1 && (
-                <div className={`w-1 h-[2.5px] rounded-full transition-colors shrink-0 ${connectorClass}`} />
+                <div
+                  style={connectorStyle}
+                  className={`w-1 h-[2.5px] rounded-full transition-colors shrink-0 ${connectorClass}`}
+                />
               )}
             </React.Fragment>
           );
