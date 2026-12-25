@@ -132,10 +132,8 @@ export const TripTimelineStepper: React.FC<TripTimelineStepperProps> = ({
   const tooltipStep = tooltip?.step;
   const tooltipIsCp = tooltipStep ? isCheckpointStep(tooltipStep.stepCode) : false;
   const tooltipIsWeigh = tooltipStep ? isWeighStep(tooltipStep.stepCode) : false;
-  const tooltipIsWrongCp =
-    tooltipIsCp && tooltipStep?.status === 'COMPLETED' && tooltipStep.isWarehouseValid === false;
-  const tooltipIsValidCp =
-    tooltipIsCp && tooltipStep?.status === 'COMPLETED' && tooltipStep.isWarehouseValid !== false;
+  const tooltipIsError = tooltipStep?.status === 'ERROR' || (tooltipIsCp && tooltipStep?.status === 'COMPLETED' && tooltipStep.isWarehouseValid === false);
+  const tooltipIsCompleted = tooltipStep?.status === 'COMPLETED' && !tooltipIsError;
   const tooltipScanCount =
     tooltipStep?.scanCount ??
     (tooltipIsCp && tooltipStep
@@ -157,47 +155,35 @@ export const TripTimelineStepper: React.FC<TripTimelineStepperProps> = ({
               <span className="font-bold text-xs text-white">
                 {tooltipStep.stepNumber}. {tooltipStep.label}
               </span>
-              {tooltipIsWrongCp ? (
+              {tooltipIsError ? (
                 <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 bg-rose-500/25 text-rose-300 border border-rose-500/60">
                   <AlertTriangle className="w-3 h-3" />
-                  CẢNH BÁO
+                  Lỗi
                 </span>
-              ) : tooltipIsValidCp ? (
+              ) : tooltipIsCompleted ? (
                 <span className="px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
                   Đã hoàn thành
                 </span>
               ) : (
-                <span
-                  className={`px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 ${
-                    tooltipStep.status === 'COMPLETED'
-                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                      : tooltipStep.status === 'CURRENT'
-                      ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                      : 'bg-slate-700 text-slate-300'
-                  }`}
-                >
-                  {tooltipStep.status === 'COMPLETED'
-                    ? 'Đã hoàn thành'
-                    : tooltipStep.status === 'CURRENT'
-                    ? 'Đang chờ'
-                    : 'Đang chờ'}
+                <span className="px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 bg-slate-700 text-slate-300">
+                  Đang chờ
                 </span>
               )}
             </div>
 
-            {tooltipStep.status !== 'COMPLETED' && (
-              <div className="flex items-center gap-1.5 text-amber-300 italic">
+            {tooltipIsError ? (
+              <div className="flex items-start gap-1.5 p-2 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-200 font-medium leading-snug">
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-rose-300" />
+                <span>
+                  {tooltipStep.errorMessage || 'Lỗi (Chờ thực hiện lại)'}
+                </span>
+              </div>
+            ) : tooltipStep.status !== 'COMPLETED' ? (
+              <div className="flex items-center gap-1.5 text-slate-300 italic">
                 <Hourglass className="w-3.5 h-3.5 shrink-0" />
                 <span>{getWaitingMessage(tooltipStep.stepCode)}</span>
               </div>
-            )}
-
-            {tooltipIsValidCp && tooltipStep.hasWrongWarehouseScan && (
-              <div className="flex items-center gap-1.5 text-rose-300 font-semibold">
-                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                <span>Có lịch sử quét cảnh báo / nhầm điểm trước đó</span>
-              </div>
-            )}
+            ) : null}
 
             {tooltipStep.ticketNo && (
               <div className="flex items-center gap-1.5 text-slate-300">
@@ -228,7 +214,7 @@ export const TripTimelineStepper: React.FC<TripTimelineStepperProps> = ({
                 <MapPin className="w-3.5 h-3.5 text-sky-400 shrink-0" />
                 <span className="truncate">
                   {tooltipIsCp ? 'Điểm xác nhận: ' : 'Vị trí: '}
-                  <b className={tooltipIsWrongCp ? 'text-rose-300' : 'text-white'}>
+                  <b className={tooltipIsError ? 'text-rose-300' : 'text-white'}>
                     {tooltipStep.locationOrReaderName}
                   </b>
                 </span>
@@ -288,25 +274,22 @@ export const TripTimelineStepper: React.FC<TripTimelineStepperProps> = ({
       <div className="inline-flex items-center gap-0.5">
         {steps.map((step, idx) => {
           const isCompleted = step.status === 'COMPLETED';
-          const isCurrent = step.status === 'CURRENT';
           const isCp = isCheckpointStep(step.stepCode);
-          const isWrongCp = isCp && isCompleted && step.isWarehouseValid === false;
-          const showHistoryWarningDot =
-            isCp && isCompleted && step.isWarehouseValid !== false && step.hasWrongWarehouseScan === true;
+          const isError =
+            step.status === 'ERROR' || (isCp && isCompleted && step.isWarehouseValid === false);
+          const isStepDone = isCompleted && !isError;
 
           const Icon = getStepIcon(step.stepCode);
 
-          const nodeClass = isWrongCp
-            ? 'bg-rose-600 text-white ring-2 ring-rose-500/40 shadow-sm shadow-rose-600/30'
-            : isCompleted
+          const nodeClass = isError
+            ? 'bg-rose-500 text-white ring-2 ring-rose-300 dark:ring-rose-500/50 shadow-sm shadow-rose-500/30'
+            : isStepDone
             ? 'bg-emerald-500 text-white shadow-sm shadow-emerald-500/25'
-            : isCurrent
-            ? 'bg-amber-500 text-white shadow-sm shadow-amber-500/30 ring-2 ring-amber-400/40'
-            : 'bg-slate-100/90 dark:bg-industrial-800 border border-slate-200/90 dark:border-industrial-700 text-slate-400 dark:text-slate-500';
+            : 'bg-slate-100 text-slate-400 dark:bg-industrial-800 border border-slate-200/90 dark:border-industrial-700 dark:text-slate-500';
 
-          const connectorClass = isWrongCp
-            ? 'bg-rose-500'
-            : isCompleted
+          const connectorClass = isError
+            ? 'bg-rose-400'
+            : isStepDone
             ? 'bg-emerald-500'
             : 'bg-slate-200 dark:bg-industrial-700';
 
@@ -316,16 +299,10 @@ export const TripTimelineStepper: React.FC<TripTimelineStepperProps> = ({
                 onClick={(e) => handleNodeClick(e, step)}
                 onMouseEnter={(e) => handleMouseEnter(e, step)}
                 onMouseLeave={handleMouseLeave}
-                aria-label={`${step.stepNumber}. ${step.label}`}
+                aria-label={`${step.stepNumber}. ${step.label}${isError ? ' (Lỗi)' : ''}`}
                 className={`relative w-[34px] h-[34px] rounded-[10px] flex items-center justify-center shrink-0 cursor-pointer transition-transform duration-150 hover:scale-110 ${nodeClass}`}
               >
                 <Icon className="w-[22px] h-[22px]" />
-                {showHistoryWarningDot && (
-                  <span
-                    className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-white dark:ring-industrial-900"
-                    title="Có lịch sử quét cảnh báo trước đó"
-                  />
-                )}
               </div>
 
               {idx < steps.length - 1 && (

@@ -56,6 +56,7 @@ export function buildDefaultTimeline(trip?: Partial<OrderTrip>): TripTimelineSte
     (trip?.secondWeight !== undefined && trip.secondWeight !== null && trip.secondWeight > 0) ||
     (trip?.netWeight !== undefined && trip.netWeight !== null && trip.netWeight > 0);
   const isClosed = trip?.step === 'COMPLETED' || trip?.isHistoricalRound === true;
+  void isClosed;
 
   const formatKgVal = (v: number) =>
     `${(Math.round(v * 100) / 100).toLocaleString('vi-VN', { minimumFractionDigits: 0, maximumFractionDigits: 2 })} kg`;
@@ -70,44 +71,55 @@ export function buildDefaultTimeline(trip?: Partial<OrderTrip>): TripTimelineSte
       ? `Hàng ${formatKgVal(trip.netWeight)}`
       : undefined;
 
-  const completed = [hasWeigh1, false, hasWeigh2, false, false];
-  let highestIdx = -1;
-  for (let i = completed.length - 1; i >= 0; i--) {
-    if (completed[i]) {
-      highestIdx = i;
-      break;
+  const labels = ['Cân bì', 'Kho', 'Cân tổng', 'Cổng (Bảo vệ)', 'Cảng'];
+  const hasEvent = [hasWeigh1, false, hasWeigh2, false, false];
+  const statuses: TripTimelineStep['status'][] = [];
+  const errors: (string | undefined)[] = [];
+
+  for (let i = 0; i < 5; i++) {
+    if (hasEvent[i]) {
+      statuses.push('COMPLETED');
+      errors.push(undefined);
+    } else {
+      const jumpedTo = hasEvent.findIndex((val, k) => k > i && val);
+      if (jumpedTo >= 0) {
+        statuses.push('ERROR');
+        errors.push(`Lỗi: Xe đã qua ${labels[jumpedTo]} nhưng chưa thực hiện ${labels[i]} — Đang chờ thực hiện lại`);
+      } else {
+        statuses.push('PENDING');
+        errors.push(undefined);
+      }
     }
   }
-  const currentIdx = !isClosed && highestIdx < 4 ? highestIdx + 1 : -1;
-  const statusOf = (idx: number): TripTimelineStep['status'] =>
-    completed[idx] ? 'COMPLETED' : idx === currentIdx ? 'CURRENT' : 'PENDING';
 
   return [
     {
       stepCode: 'TARE_WEIGH',
       stepNumber: 1,
-      label: 'Cân bì',
-      status: statusOf(0),
+      label: labels[0],
+      status: statuses[0],
+      errorMessage: errors[0],
       timestamp: trip?.firstWeightTime,
       locationOrReaderName: hasWeigh1 ? 'Bàn cân điện tử' : undefined,
       valueText: w1Label,
       ticketNo: trip?.weighTicketNo,
       confirmedBy: trip?.scaleOperator,
     },
-    { stepCode: 'KHO', stepNumber: 2, label: 'Kho', status: statusOf(1), ticketNo: trip?.weighTicketNo },
+    { stepCode: 'KHO', stepNumber: 2, label: labels[1], status: statuses[1], errorMessage: errors[1], ticketNo: trip?.weighTicketNo },
     {
       stepCode: 'GROSS_WEIGH',
       stepNumber: 3,
-      label: 'Cân tổng',
-      status: statusOf(2),
+      label: labels[2],
+      status: statuses[2],
+      errorMessage: errors[2],
       timestamp: trip?.secondWeightTime,
       locationOrReaderName: hasWeigh2 ? 'Bàn cân điện tử' : undefined,
       valueText: w2Label,
       ticketNo: trip?.weighTicketNo,
       confirmedBy: trip?.scaleOperator,
     },
-    { stepCode: 'CONG_BAO_VE', stepNumber: 4, label: 'Cổng (Bảo vệ)', status: statusOf(3), ticketNo: trip?.weighTicketNo },
-    { stepCode: 'CANG', stepNumber: 5, label: 'Cảng', status: statusOf(4), ticketNo: trip?.weighTicketNo },
+    { stepCode: 'CONG_BAO_VE', stepNumber: 4, label: labels[3], status: statuses[3], errorMessage: errors[3], ticketNo: trip?.weighTicketNo },
+    { stepCode: 'CANG', stepNumber: 5, label: labels[4], status: statuses[4], errorMessage: errors[4], ticketNo: trip?.weighTicketNo },
   ];
 }
 

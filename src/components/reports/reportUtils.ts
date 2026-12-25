@@ -81,36 +81,48 @@ export function normalizeTextKey(text?: string | null): string {
 export function buildReportFallbackSteps(item: WeighingReportItem): TripTimelineStep[] {
   const hasTareWeigh = item.khoiLuongGross > 0;
   const hasGrossWeigh = item.khoiLuongTare > 0 || item.khoiLuongNet > 0;
-  const completed = [hasTareWeigh, false, hasGrossWeigh, false, false];
-  let highestIdx = -1;
-  for (let i = completed.length - 1; i >= 0; i--) {
-    if (completed[i]) {
-      highestIdx = i;
-      break;
+  const labels = ['Cân bì', 'Kho', 'Cân tổng', 'Cổng (Bảo vệ)', 'Cảng'];
+  const hasEvent = [hasTareWeigh, false, hasGrossWeigh, false, false];
+
+  const statuses: TripTimelineStep['status'][] = [];
+  const errors: (string | undefined)[] = [];
+
+  for (let i = 0; i < 5; i++) {
+    if (hasEvent[i]) {
+      statuses.push('COMPLETED');
+      errors.push(undefined);
+    } else {
+      const jumpedTo = hasEvent.findIndex((val, k) => k > i && val);
+      if (jumpedTo >= 0) {
+        statuses.push('ERROR');
+        errors.push(`Lỗi: Xe đã qua ${labels[jumpedTo]} nhưng chưa thực hiện ${labels[i]} — Đang chờ thực hiện lại`);
+      } else {
+        statuses.push('PENDING');
+        errors.push(undefined);
+      }
     }
   }
-  const currentIdx = !hasGrossWeigh && highestIdx < 4 ? highestIdx + 1 : -1;
-  const statusOf = (idx: number): TripTimelineStep['status'] =>
-    completed[idx] ? 'COMPLETED' : idx === currentIdx ? 'CURRENT' : 'PENDING';
 
   return [
     {
       stepCode: 'TARE_WEIGH',
       stepNumber: 1,
-      label: 'Cân bì',
-      status: statusOf(0),
+      label: labels[0],
+      status: statuses[0],
+      errorMessage: errors[0],
       timestamp: item.dateTime1 || item.ngayGioCan,
       locationOrReaderName: hasTareWeigh ? 'Bàn cân điện tử' : undefined,
       valueText: hasTareWeigh ? formatWeightKg(item.khoiLuongGross) : undefined,
       ticketNo: item.soPhieu,
       confirmedBy: item.nguoiCan || undefined,
     },
-    { stepCode: 'KHO', stepNumber: 2, label: 'Kho', status: statusOf(1), ticketNo: item.soPhieu },
+    { stepCode: 'KHO', stepNumber: 2, label: labels[1], status: statuses[1], errorMessage: errors[1], ticketNo: item.soPhieu },
     {
       stepCode: 'GROSS_WEIGH',
       stepNumber: 3,
-      label: 'Cân tổng',
-      status: statusOf(2),
+      label: labels[2],
+      status: statuses[2],
+      errorMessage: errors[2],
       timestamp: hasGrossWeigh ? item.dateTime2 || item.ngayGioCan : undefined,
       locationOrReaderName: hasGrossWeigh ? 'Bàn cân điện tử' : undefined,
       valueText: hasGrossWeigh
@@ -119,8 +131,8 @@ export function buildReportFallbackSteps(item: WeighingReportItem): TripTimeline
       ticketNo: item.soPhieu,
       confirmedBy: item.nguoiCan || undefined,
     },
-    { stepCode: 'CONG_BAO_VE', stepNumber: 4, label: 'Cổng (Bảo vệ)', status: statusOf(3), ticketNo: item.soPhieu },
-    { stepCode: 'CANG', stepNumber: 5, label: 'Cảng', status: statusOf(4), ticketNo: item.soPhieu },
+    { stepCode: 'CONG_BAO_VE', stepNumber: 4, label: labels[3], status: statuses[3], errorMessage: errors[3], ticketNo: item.soPhieu },
+    { stepCode: 'CANG', stepNumber: 5, label: labels[4], status: statuses[4], errorMessage: errors[4], ticketNo: item.soPhieu },
   ];
 }
 
@@ -535,26 +547,15 @@ export function mapTicketToDetailedRow(
   const step5 = steps.find((s) => s.stepCode === 'CANG');
 
   const completedCount = steps.filter((s) => s.status === 'COMPLETED').length;
-  const hasWrongCheckpoint = steps.some(
-    (s) =>
-      (s.stepCode === 'KHO' || s.stepCode === 'CONG_BAO_VE' || s.stepCode === 'CANG') &&
-      s.status === 'COMPLETED' &&
-      s.isWarehouseValid === false
+  const hasSkipError = steps.some(
+    (s) => s.status === 'ERROR' || (s.isWarehouseValid === false && s.status !== 'COMPLETED')
   );
 
   let progressText = `Đang xử lý (${completedCount}/5 bước)`;
-  if (hasWrongCheckpoint) {
-    progressText = `Cảnh báo điểm kiểm soát (${completedCount}/5 bước)`;
+  if (hasSkipError) {
+    progressText = `Lỗi (${completedCount}/5 bước)`;
   } else if (completedCount === 5) {
     progressText = 'Hoàn tất 5/5 bước';
-  } else if (
-    step1?.status === 'COMPLETED' &&
-    step3?.status === 'COMPLETED' &&
-    step2?.status !== 'COMPLETED' &&
-    step4?.status !== 'COMPLETED' &&
-    step5?.status !== 'COMPLETED'
-  ) {
-    progressText = 'Chỉ cân 2 bước';
   }
 
   const cmdCode = index.cmdCodeByTicket.get(tKey) || index.cmdCodeByPlate.get(pKey) || '';

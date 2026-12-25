@@ -71,7 +71,7 @@ export type TripStepCode =
 
 export type CheckpointCode = 'KHO' | 'CONG_BAO_VE' | 'CANG';
 
-export type TripStepStatus = 'COMPLETED' | 'CURRENT' | 'PENDING';
+export type TripStepStatus = 'COMPLETED' | 'ERROR' | 'CURRENT' | 'PENDING';
 
 export interface TripTimelineImage {
   key: string;
@@ -93,6 +93,7 @@ export interface WarehouseScanLog {
   rawFlag?: string;
   isValid?: boolean | null;
   note?: string;
+  errorMessage?: string;
   confirmedBy?: string;
 }
 
@@ -107,6 +108,7 @@ export interface TripTimelineStep {
   ticketNo?: string;
   inOutId?: number;
   note?: string;
+  errorMessage?: string;
   confirmedBy?: string;
   isWarehouseValid?: boolean | null;
   hasWrongWarehouseScan?: boolean;

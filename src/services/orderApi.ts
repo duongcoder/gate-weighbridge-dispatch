@@ -83,13 +83,14 @@ export interface BackendOrderStepItem {
   stepCode: 'TARE_WEIGH' | 'KHO' | 'GROSS_WEIGH' | 'CONG_BAO_VE' | 'CANG';
   stepNumber: number;
   label: string;
-  status: 'COMPLETED' | 'CURRENT' | 'PENDING';
+  status: 'COMPLETED' | 'ERROR' | 'CURRENT' | 'PENDING';
   timestamp?: string;
   locationOrReaderName?: string;
   valueText?: string;
   ticketNo?: string;
   inOutId?: number;
   note?: string;
+  errorMessage?: string;
   confirmedBy?: string;
   isWarehouseValid?: boolean | null;
   hasWrongWarehouseScan?: boolean;
