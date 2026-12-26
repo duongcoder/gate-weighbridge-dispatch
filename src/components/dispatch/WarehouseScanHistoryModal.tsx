@@ -235,8 +235,14 @@ export const WarehouseScanHistoryModal: React.FC<WarehouseScanHistoryModalProps>
       setExtraLogs((prev) => [...prev, created]);
       setScanNote('');
       onScanRecorded?.();
-    } catch {
-      setFormError('Không ghi nhận được lượt quét điểm kiểm soát. Vui lòng thử lại.');
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { message?: string } }; message?: string };
+      const detail = apiErr?.response?.data?.message || apiErr?.message;
+      setFormError(
+        detail
+          ? `Không ghi nhận được lượt quét: ${detail}`
+          : 'Không ghi nhận được lượt quét điểm kiểm soát. Vui lòng thử lại.'
+      );
     } finally {
       setSubmitting(false);
     }
