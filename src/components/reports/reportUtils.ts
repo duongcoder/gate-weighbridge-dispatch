@@ -174,6 +174,23 @@ export function buildReportFallbackSteps(item: WeighingReportItem): TripTimeline
   ];
 }
 
+export interface TicketProgressClassification {
+  hasErrorHistory: boolean;
+  hasPendingOnly: boolean;
+  isAbnormal: boolean;
+}
+
+export function classifyTicketProgress(item: WeighingReportItem): TicketProgressClassification {
+  const steps = item.steps && item.steps.length === 5 ? item.steps : buildReportFallbackSteps(item);
+  const hasErrorHistory = steps.some((s) => s.status === 'ERROR' || s.status === 'CORRECTED');
+  const hasPendingOnly = !hasErrorHistory && steps.some((s) => s.status === 'PENDING');
+  return {
+    hasErrorHistory,
+    hasPendingOnly,
+    isAbnormal: hasErrorHistory || hasPendingOnly,
+  };
+}
+
 export function mapReportItemToOrderTrip(item: WeighingReportItem, existingTrips: OrderTrip[]): OrderTrip {
   const matched = existingTrips.find(
     (t) => (t.weighTicketNo || '').trim().toUpperCase() === item.soPhieu.trim().toUpperCase()

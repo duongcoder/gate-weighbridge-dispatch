@@ -22,6 +22,7 @@ import {
   Layers,
   ListChecks,
   FolderTree,
+  AlertTriangle,
 } from 'lucide-react';
 import { formatWeightKg } from '../../utils/formatters';
 import { TripStepCode } from '../../types';
@@ -45,6 +46,7 @@ import {
   STANDARD_TICKET_SUM_COLS,
   buildReportFallbackSteps,
   buildTicketEnrichmentIndex,
+  classifyTicketProgress,
   exportWorkbookToExcel,
   isInboundOp,
   isOutboundOp,
@@ -80,6 +82,7 @@ export const ReportsView: React.FC = () => {
   const [filterTick, setFilterTick] = useState<number>(0);
   const [pageIndex, setPageIndex] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(20);
+  const [onlyAbnormal, setOnlyAbnormal] = useState<boolean>(false);
 
   // Data States
   const [loading, setLoading] = useState<boolean>(false);
@@ -131,7 +134,8 @@ export const ReportsView: React.FC = () => {
     };
   }, [liveWarehouseItem]);
 
-  // Fetch report data (silent = true → tải ngầm, không bật spinner)
+  // Fetch full filtered report data so KPI #5 (TIẾN TRÌNH BẤT THƯỜNG) and quick filter
+  // stay 100% accurate across all pages without touching Backend C#.
   const fetchReport = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     try {
@@ -139,22 +143,20 @@ export const ReportsView: React.FC = () => {
         tuNgay: tuNgay || undefined,
         denNgay: denNgay || undefined,
         nghiepVu: nghiepVu !== 'Tất cả' ? nghiepVu : undefined,
-        pageIndex,
-        pageSize,
       };
 
       if (appliedSearch.trim()) {
         filters.search = appliedSearch.trim();
       }
 
-      const res = await reportApi.getWeighingReport(filters);
+      const res = await reportApi.getAllWeighingReport(filters);
       setSummary(res);
     } catch (err) {
       console.error('Lỗi khi tải báo cáo:', err);
     } finally {
       if (!silent) setLoading(false);
     }
-  }, [tuNgay, denNgay, nghiepVu, appliedSearch, pageIndex, pageSize]);
+  }, [tuNgay, denNgay, nghiepVu, appliedSearch]);
 
   useEffect(() => {
     void filterTick;
@@ -214,14 +216,22 @@ export const ReportsView: React.FC = () => {
         nghiepVu: nghiepVu !== 'Tất cả' ? nghiepVu : undefined,
         search: appliedSearch.trim() || undefined,
       });
-      const allItems = fullSummary.items;
-      if (!allItems || allItems.length === 0) {
-        alert('Không có dữ liệu trong kỳ lọc để xuất file Excel.');
+      const rawItems = fullSummary.items || [];
+      const allItems = onlyAbnormal
+        ? rawItems.filter((it) => classifyTicketProgress(it).isAbnormal)
+        : rawItems;
+      if (allItems.length === 0) {
+        alert(
+          onlyAbnormal
+            ? 'Không có phiếu tiến trình bất thường nào trong kỳ lọc để xuất file Excel.'
+            : 'Không có dữ liệu trong kỳ lọc để xuất file Excel.'
+        );
         return;
       }
 
       const filterParts = [
         `Nghiệp vụ: ${nghiepVu}`,
+        onlyAbnormal ? 'Tiến trình: Bất thường' : '',
         appliedSearch.trim() ? `Từ khóa: "${appliedSearch.trim()}"` : '',
       ].filter(Boolean);
       const filterNote = filterParts.join(' | ');
@@ -543,8 +553,39 @@ export const ReportsView: React.FC = () => {
     },
   ];
 
-  // Total pages
-  const totalPages = Math.max(1, Math.ceil(summary.totalCount / pageSize));
+  // Thống kê thẻ KPI thứ 5: Tiến trình bất thường (toàn bộ danh sách đang lọc)
+  const abnormalStats = useMemo(() => {
+    let hadErrorCount = 0;
+    let pendingOnlyCount = 0;
+    const abnormalItems: WeighingReportItem[] = [];
+
+    for (const it of summary.items) {
+      const cls = classifyTicketProgress(it);
+      if (cls.hasErrorHistory) {
+        hadErrorCount += 1;
+        abnormalItems.push(it);
+      } else if (cls.hasPendingOnly) {
+        pendingOnlyCount += 1;
+        abnormalItems.push(it);
+      }
+    }
+
+    return {
+      hadErrorCount,
+      pendingOnlyCount,
+      abnormalCount: hadErrorCount + pendingOnlyCount,
+      abnormalItems,
+    };
+  }, [summary.items]);
+
+  const filteredTableItems = onlyAbnormal ? abnormalStats.abnormalItems : summary.items;
+  const displayTotalCount = filteredTableItems.length;
+  const totalPages = Math.max(1, Math.ceil(displayTotalCount / pageSize));
+  const safePageIndex = Math.min(pageIndex, totalPages);
+  const pagedItems = useMemo(
+    () => filteredTableItems.slice((safePageIndex - 1) * pageSize, safePageIndex * pageSize),
+    [filteredTableItems, safePageIndex, pageSize]
+  );
 
   // Operation Badge Styling
   const getOperationBadge = (op: string) => {
@@ -707,10 +748,18 @@ export const ReportsView: React.FC = () => {
       {/* =========================================================================
           2. 4 METRIC KPI CARDS
           ========================================================================= */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3.5">
         {/* Card 1: Tổng Lượt Cân */}
-        <div className="bg-white dark:bg-industrial-900 border border-slate-200 dark:border-industrial-800 rounded-xl p-3.5 shadow-sm flex items-center justify-between">
-          <div>
+        <button
+          type="button"
+          onClick={() => {
+            setOnlyAbnormal(false);
+            setPageIndex(1);
+          }}
+          title="Hiển thị toàn bộ danh sách phiếu cân"
+          className="text-left bg-white dark:bg-industrial-900 border border-slate-200 dark:border-industrial-800 hover:border-slate-300 dark:hover:border-industrial-700 rounded-xl p-3.5 shadow-sm flex items-center justify-between gap-2 cursor-pointer transition"
+        >
+          <div className="min-w-0">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Tổng Lượt Cân
             </span>
@@ -718,18 +767,18 @@ export const ReportsView: React.FC = () => {
               {summary.tongLuotCan.toLocaleString('vi-VN')}{' '}
               <span className="text-xs font-sans font-semibold text-slate-500">Lượt</span>
             </div>
-            <div className="text-[10px] text-slate-400 mt-0.5">
+            <div className="text-[10px] text-slate-400 mt-0.5 truncate">
               Đã ghi nhận vào SQL Server
             </div>
           </div>
           <div className="w-11 h-11 rounded-xl bg-slate-100 dark:bg-industrial-800 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0">
             <Truck className="w-5 h-5" />
           </div>
-        </div>
+        </button>
 
         {/* Card 2: Tổng Sản Lượng Net */}
-        <div className="bg-white dark:bg-industrial-900 border border-emerald-200 dark:border-emerald-900/50 rounded-xl p-3.5 shadow-sm flex items-center justify-between bg-gradient-to-br from-emerald-50/40 to-transparent dark:from-emerald-950/20">
-          <div>
+        <div className="bg-white dark:bg-industrial-900 border border-emerald-200 dark:border-emerald-900/50 rounded-xl p-3.5 shadow-sm flex items-center justify-between gap-2 bg-gradient-to-br from-emerald-50/40 to-transparent dark:from-emerald-950/20">
+          <div className="min-w-0">
             <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
               Tổng Khối Lượng Hàng
             </span>
@@ -737,7 +786,7 @@ export const ReportsView: React.FC = () => {
               {formatWeightKg(summary.tongSanLuongNet, false)}{' '}
               <span className="text-xs font-sans font-semibold">kg</span>
             </div>
-            <div className="text-[10px] text-emerald-600/70 dark:text-emerald-400/60 mt-0.5">
+            <div className="text-[10px] text-emerald-600/70 dark:text-emerald-400/60 mt-0.5 truncate">
               Hàng hóa thực xuất/nhập tịnh
             </div>
           </div>
@@ -747,8 +796,8 @@ export const ReportsView: React.FC = () => {
         </div>
 
         {/* Card 3: Tổng Nhập */}
-        <div className="bg-white dark:bg-industrial-900 border border-blue-200 dark:border-blue-900/50 rounded-xl p-3.5 shadow-sm flex items-center justify-between bg-gradient-to-br from-blue-50/40 to-transparent dark:from-blue-950/20">
-          <div>
+        <div className="bg-white dark:bg-industrial-900 border border-blue-200 dark:border-blue-900/50 rounded-xl p-3.5 shadow-sm flex items-center justify-between gap-2 bg-gradient-to-br from-blue-50/40 to-transparent dark:from-blue-950/20">
+          <div className="min-w-0">
             <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400">
               Tổng Hàng Nhập
             </span>
@@ -756,7 +805,7 @@ export const ReportsView: React.FC = () => {
               {formatWeightKg(summary.tongNhapNet, false)}{' '}
               <span className="text-xs font-sans font-semibold">kg</span>
             </div>
-            <div className="text-[10px] text-blue-600/70 dark:text-blue-400/60 mt-0.5">
+            <div className="text-[10px] text-blue-600/70 dark:text-blue-400/60 mt-0.5 truncate">
               Nguyên liệu vào trạm
             </div>
           </div>
@@ -766,8 +815,8 @@ export const ReportsView: React.FC = () => {
         </div>
 
         {/* Card 4: Tổng Xuất */}
-        <div className="bg-white dark:bg-industrial-900 border border-amber-200 dark:border-amber-900/50 rounded-xl p-3.5 shadow-sm flex items-center justify-between bg-gradient-to-br from-amber-50/40 to-transparent dark:from-amber-950/20">
-          <div>
+        <div className="bg-white dark:bg-industrial-900 border border-amber-200 dark:border-amber-900/50 rounded-xl p-3.5 shadow-sm flex items-center justify-between gap-2 bg-gradient-to-br from-amber-50/40 to-transparent dark:from-amber-950/20">
+          <div className="min-w-0">
             <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">
               Tổng Hàng Xuất
             </span>
@@ -775,7 +824,7 @@ export const ReportsView: React.FC = () => {
               {formatWeightKg(summary.tongXuatNet, false)}{' '}
               <span className="text-xs font-sans font-semibold">kg</span>
             </div>
-            <div className="text-[10px] text-amber-600/70 dark:text-amber-400/60 mt-0.5">
+            <div className="text-[10px] text-amber-600/70 dark:text-amber-400/60 mt-0.5 truncate">
               Thành phẩm rời trạm
             </div>
           </div>
@@ -783,6 +832,44 @@ export const ReportsView: React.FC = () => {
             <ArrowUpFromLine className="w-5 h-5" />
           </div>
         </div>
+
+        {/* Card 5: Tiến Trình Bất Thường (Bấm để bật/tắt lọc nhanh) */}
+        <button
+          type="button"
+          onClick={() => {
+            setOnlyAbnormal((prev) => !prev);
+            setPageIndex(1);
+          }}
+          title={onlyAbnormal ? 'Bấm để bỏ lọc và xem tất cả phiếu cân' : 'Bấm để lọc riêng các phiếu có tiến trình bất thường'}
+          className={`text-left bg-rose-50/40 dark:bg-rose-950/20 border border-rose-200/80 dark:border-rose-900/50 rounded-xl p-3.5 shadow-sm flex items-center justify-between gap-2 cursor-pointer transition hover:border-rose-300 dark:hover:border-rose-700 ${
+            onlyAbnormal ? 'ring-2 ring-rose-400 dark:ring-rose-500' : ''
+          }`}
+        >
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-400">
+                Tiến Trình Bất Thường
+              </span>
+              {onlyAbnormal && (
+                <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-rose-600 text-white leading-none">
+                  Đang lọc
+                </span>
+              )}
+            </div>
+            <div className="text-2xl font-black font-mono text-rose-600 dark:text-rose-400 mt-1">
+              {abnormalStats.abnormalCount.toLocaleString('vi-VN')}{' '}
+              <span className="text-xs font-sans font-semibold">Lượt</span>
+            </div>
+            <div className="text-[10px] text-rose-600/80 dark:text-rose-400/75 mt-0.5 truncate">
+              {abnormalStats.abnormalCount === 0
+                ? 'Tất cả đạt chuẩn 5/5 bước'
+                : `${abnormalStats.hadErrorCount} đã từng lỗi · ${abnormalStats.pendingOnlyCount} chưa quẹt`}
+            </div>
+          </div>
+          <div className="w-11 h-11 rounded-xl bg-rose-100/80 dark:bg-rose-950 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+            <AlertTriangle className="w-5 h-5" />
+          </div>
+        </button>
       </div>
 
       {/* =========================================================================
@@ -793,8 +880,13 @@ export const ReportsView: React.FC = () => {
           <div className="flex items-center gap-2">
             <BarChart3 className="w-4 h-4 text-amber-500" />
             <h3 className="font-bold text-xs uppercase tracking-wider text-industrial-900 dark:text-white">
-              Bảng Kê Nhật Ký Cân Xe Chi Tiết ({summary.totalCount} Bản Ghi)
+              Bảng Kê Nhật Ký Cân Xe Chi Tiết ({displayTotalCount} Bản Ghi)
             </h3>
+            {onlyAbnormal && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700 border border-rose-200 dark:bg-rose-950/70 dark:text-rose-300 dark:border-rose-800">
+                Chỉ hiển thị tiến trình bất thường
+              </span>
+            )}
           </div>
           {loading && (
             <div className="flex items-center gap-1.5 text-xs text-amber-600 animate-pulse">
@@ -826,15 +918,17 @@ export const ReportsView: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-industrial-800/80">
-              {summary.items.length === 0 ? (
+              {pagedItems.length === 0 ? (
                 <tr>
                   <td colSpan={13} className="py-12 text-center text-slate-400">
                     <FileText className="w-8 h-8 mx-auto mb-2 text-slate-300 dark:text-industrial-700" />
-                    Không tìm thấy dữ liệu cân nào trong khoảng thời gian đã chọn.
+                    {onlyAbnormal
+                      ? 'Không có phiếu cân nào có tiến trình bất thường trong khoảng thời gian đã chọn.'
+                      : 'Không tìm thấy dữ liệu cân nào trong khoảng thời gian đã chọn.'}
                   </td>
                 </tr>
               ) : (
-                summary.items.map((it, idx) => (
+                pagedItems.map((it, idx) => (
                   <tr
                     key={it.soPhieu}
                     onClick={() => setSelectedTicket(it)}
@@ -842,7 +936,7 @@ export const ReportsView: React.FC = () => {
                     className="group cursor-pointer hover:bg-emerald-50/50 dark:hover:bg-industrial-800/70 transition-colors"
                   >
                     <td className="py-2.5 px-2 align-middle text-center font-mono text-slate-400 whitespace-nowrap">
-                      {idx + 1 + (pageIndex - 1) * pageSize}
+                      {idx + 1 + (safePageIndex - 1) * pageSize}
                     </td>
                     <td className="py-2.5 px-2.5 align-middle font-mono font-bold text-amber-600 dark:text-amber-400 whitespace-nowrap">
                       {it.soPhieu}
@@ -927,24 +1021,24 @@ export const ReportsView: React.FC = () => {
               <option value={50}>50 dòng</option>
               <option value={100}>100 dòng</option>
             </select>
-            <span>/ trang (Tổng số <b>{summary.totalCount}</b> lượt)</span>
+            <span>/ trang (Tổng số <b>{displayTotalCount}</b> lượt)</span>
           </div>
 
           <div className="flex items-center gap-1.5">
             <span className="mr-2">
-              Trang <b>{pageIndex}</b> / <b>{totalPages}</b>
+              Trang <b>{safePageIndex}</b> / <b>{totalPages}</b>
             </span>
             <button
               type="button"
-              disabled={pageIndex <= 1}
-              onClick={() => setPageIndex((p) => Math.max(1, p - 1))}
+              disabled={safePageIndex <= 1}
+              onClick={() => setPageIndex((p) => Math.max(1, Math.min(p, totalPages) - 1))}
               className="p-1.5 rounded border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-900 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-100 dark:hover:bg-industrial-800"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
             <button
               type="button"
-              disabled={pageIndex >= totalPages}
+              disabled={safePageIndex >= totalPages}
               onClick={() => setPageIndex((p) => Math.min(totalPages, p + 1))}
               className="p-1.5 rounded border border-slate-300 dark:border-industrial-700 bg-white dark:bg-industrial-900 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-100 dark:hover:bg-industrial-800"
             >
